@@ -25,7 +25,8 @@
     "aseprite:pack": "node scripts/pack-aseprite.ts",
     "aseprite:test": "node scripts/aseprite-roundtrip.ts",
     "eval": "node evals/run.ts",
-    "docs:tools": "node scripts/gen-tools-doc.ts"
+    "docs:tools": "node scripts/gen-tools-doc.ts",
+    "blender:test": "vitest run test/rig-blender.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -1,0 +1,223 @@
+// Real-Blender tests: skipped when Blender is not installed. Run with `pnpm blender:test`.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { loadConfig } from '../src/config.ts'
+import { decodePng, encodePng } from '../src/core/png.ts'
+import { resolveMotion } from '../src/core/rig/motion.ts'
+import { type PreparedRig, prepareRig } from '../src/core/rig/parts.ts'
+import { composeRigFrame } from '../src/core/rig/post.ts'
+import { knightDoc } from '../src/core/rig/samples.ts'
+import { createBlenderRunner, findBlender } from '../src/rig/blender.ts'
+import {
+  MotionSchema,
+  RIG_SCALE,
+  type RigJob,
+  type RigJobAction,
+  type RigJobResult,
+  type RigRunner,
+} from '../src/shared/rig.ts'
+import { loadTemplate } from '../src/tools/rig-assets.ts'
+import { createFakeRigRunner } from './fakes/fake-rig-runner.ts'
+import { tempDir } from './helpers.ts'
+
+const exe = findBlender(loadConfig())
+const T = loadTemplate('humanoid-side')
+const fixture = (id: string) =>
+  MotionSchema.parse(
+    JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/rig/motions', `${id}.json`), 'utf8')),
+  )
+
+function writeParts(rig: PreparedRig, dir: string): RigJob['parts'] {
+  mkdirSync(dir, { recursive: true })
+  return rig.parts.map((p) => {
+    const data = new Uint8ClampedArray(p.w * p.h * 4)
+    p.peeled.forEach((v, i) => {
+      if (!v) return
+      const h = rig.palette[v]
+      data.set([1, 3, 5].map((o) => Number.parseInt(h.slice(o, o + 2), 16)).concat(255), i * 4)
+    })
+    const png = join(dir, `${p.id}.png`)
+    writeFileSync(png, encodePng({ data, width: p.w, height: p.h }))
+    return {
+      id: p.id,
+      parent: p.parent,
+      order: p.order,
+      png,
+      x: p.x,
+      y: p.y,
+      w: p.w,
+      h: p.h,
+      joint: rig.joints[p.id],
+      idColor: p.idColor,
+    }
+  })
+}
+
+const pose = (name: string, rot: Record<string, number> = {}, bob = 0): RigJobAction => ({
+  name,
+  fps: 12,
+  length: 1,
+  loop: false,
+  keys: [{ f: 0, rot: { ...Object.fromEntries(T.parts.map((p) => [p.id, 0])), ...rot }, bob }],
+})
+
+describe.skipIf(!exe)('real Blender', { timeout: 180_000 }, () => {
+  let t: ReturnType<typeof tempDir>
+  let blender: RigRunner
+  const rig = prepareRig(knightDoc(), T)
+  let job: RigJob
+  let real: RigJobResult
+  let seconds = 0
+
+  const compose = (r: RigJobResult, outDir: string, action: string, f = 0) => {
+    const frame = r.renders![action][f]
+    return composeRigFrame(
+      decodePng(readFileSync(join(outDir, frame.color))),
+      decodePng(readFileSync(join(outDir, frame.id))),
+      {
+        canvas: rig.canvas,
+        scale: RIG_SCALE,
+        palette: rig.palette,
+        parts: rig.parts,
+      },
+    )
+  }
+  const bbox = (indices: Uint8Array) => {
+    let top = Number.POSITIVE_INFINITY
+    let bottom = -1
+    indices.forEach((v, i) => {
+      if (!v) return
+      const y = Math.floor(i / rig.canvas)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    })
+    return [top, bottom]
+  }
+
+  beforeAll(async () => {
+    t = tempDir()
+    blender = createBlenderRunner(exe!)
+    const parts = writeParts(rig, join(t.dir, 'parts'))
+    const names = T.parts.map((p) => p.id)
+    job = {
+      schema: 1,
+      canvas: rig.canvas,
+      scale: RIG_SCALE,
+      root: rig.root,
+      blendOut: join(t.dir, 'rig.blend'),
+      parts,
+      sockets: rig.sockets,
+      setActions: [
+        pose('still'),
+        pose('up', { arm_f_upper: 90 }),
+        pose('low', {}, -1),
+        resolveMotion(fixture('run'), { name: 'run', parts: names }, T),
+        resolveMotion(fixture('attack'), { name: 'attack', parts: names }, T),
+      ],
+      render: { outDir: join(t.dir, 'out'), actions: ['still', 'up', 'low'] },
+    }
+    const t0 = Date.now()
+    real = await blender.run(job, {})
+    seconds = (Date.now() - t0) / 1000
+    // biome-ignore lint/suspicious/noConsole: the Blender version and timing belong in the test log
+    console.log(`Blender ${real.blender} (${real.engine}): first job ${seconds.toFixed(1)} s`)
+  })
+  afterAll(() => t?.cleanup())
+
+  it('rest pose matches the CPU fake pixel for pixel', async () => {
+    const fakeOut = join(t.dir, 'fake')
+    const fake = await createFakeRigRunner().run(
+      { ...job, blendOut: undefined, render: { outDir: fakeOut, actions: ['still'] } },
+      {},
+    )
+    const a = compose(real, job.render!.outDir, 'still')
+    const b = compose(fake, fakeOut, 'still')
+    const diff = a.indices.reduce((n, v, i) => n + (v !== b.indices[i] ? 1 : 0), 0)
+    expect(diff).toBe(0)
+  })
+
+  it('positive angles turn clockwise on screen', () => {
+    const grip = real.renders!.up[0].sockets.grip
+    expect(grip[0]).toBeLessThan(rig.joints.arm_f_upper[0] - 3)
+  })
+
+  it('bob -1 moves the character down exactly 1 px', () => {
+    const [top0, bottom0] = bbox(compose(real, job.render!.outDir, 'still').indices)
+    const [top1, bottom1] = bbox(compose(real, job.render!.outDir, 'low').indices)
+    expect([top1 - top0, bottom1 - bottom0]).toEqual([1, 1])
+  })
+
+  it('reads joints and actions back', () => {
+    expect(real.joints).toEqual(rig.joints)
+    const names = real.actions.map((a) => a.name)
+    expect(names).toEqual(expect.arrayContaining(['run', 'attack', 'still']))
+    for (const a of real.actions) expect(a.keyHash).toMatch(/^[0-9a-f]{40}$/)
+    expect(real.actions.find((a) => a.name === 'run')).toMatchObject({ fps: 12, length: 8, loop: true })
+  })
+
+  it('renders deterministically from the saved blend', async () => {
+    const outDir = join(t.dir, 'again')
+    const again = await blender.run(
+      {
+        schema: 1,
+        canvas: rig.canvas,
+        scale: RIG_SCALE,
+        root: rig.root,
+        render: { outDir, actions: ['still'] },
+      },
+      { blend: job.blendOut },
+    )
+    const a = readFileSync(join(job.render!.outDir, real.renders!.still[0].color))
+    const b = readFileSync(join(outDir, again.renders!.still[0].color))
+    expect(Buffer.compare(a, b)).toBe(0)
+    expect(again.joints).toEqual(rig.joints)
+  })
+
+  it('exports a motion that round-trips', async () => {
+    const out = join(t.dir, 'run-export.json')
+    await blender.run(
+      {
+        schema: 1,
+        canvas: rig.canvas,
+        scale: RIG_SCALE,
+        root: rig.root,
+        exportMotion: { action: 'run', out },
+      },
+      { blend: job.blendOut },
+    )
+    const exported = JSON.parse(readFileSync(out, 'utf8')) as {
+      fps: number
+      length: number
+      loop: boolean
+      keys: { f: number; rot: Record<string, number>; bob?: number }[]
+    }
+    const resolved = job.setActions!.find((a) => a.name === 'run')!
+    expect(exported).toMatchObject({ fps: 12, length: 8, loop: true })
+    const want = resolved.keys.filter((k) => k.f < resolved.length)
+    expect(exported.keys.map((k) => k.f)).toEqual(want.map((k) => k.f))
+    want.forEach((k, i) => {
+      expect(Object.keys(exported.keys[i].rot).sort()).toEqual(Object.keys(k.rot).sort())
+      for (const [p, deg] of Object.entries(k.rot))
+        expect(Math.abs(exported.keys[i].rot[p] - deg)).toBeLessThanOrEqual(0.01)
+      expect(exported.keys[i].bob ?? 0).toBe(k.bob ?? 0)
+    })
+  })
+
+  it('works under a folder with Vietnamese characters and spaces', async () => {
+    const dir = join(t.dir, 'Dự án thử')
+    const parts = writeParts(rig, join(dir, 'parts'))
+    const r = await blender.run(
+      {
+        ...job,
+        parts,
+        blendOut: join(dir, 'rig.blend'),
+        setActions: [pose('still')],
+        render: { outDir: join(dir, 'out'), actions: ['still'] },
+      },
+      {},
+    )
+    expect(r.renders!.still).toHaveLength(1)
+    expect(readFileSync(join(dir, 'out', r.renders!.still[0].color)).length).toBeGreaterThan(0)
+  })
+})

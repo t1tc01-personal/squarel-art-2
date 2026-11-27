@@ -52,6 +52,14 @@ const defaultExec: ExecFn = (file, args, o) =>
 
 const tail = (s: string, n = 20) => s.trim().split(/\r?\n/).slice(-n).join('\n')
 
+function readError(resultPath: string): string | undefined {
+  try {
+    return (JSON.parse(readFileSync(resultPath, 'utf8')) as RigJobResult).error
+  } catch {
+    return undefined
+  }
+}
+
 /** Runs one job per Blender process: `blender -b --factory-startup [blend] --python job.py -- job.json result.json`. */
 export function createBlenderRunner(
   exe: string,
@@ -82,6 +90,9 @@ export function createBlenderRunner(
           const r = await exec(exe, args, { timeout, windowsHide: true, signal })
           out = `${r.stderr}\n${r.stdout}`
         } catch (e) {
+          // job.py writes the Python traceback to result.json before exiting 1: prefer it.
+          const err = readError(resultPath)
+          if (err) throw new Error(err)
           const x = e as { stderr?: string; stdout?: string; message: string }
           throw new Error(`blender failed: ${tail(`${x.stderr ?? ''}\n${x.stdout ?? ''}`) || x.message}`)
         }
@@ -95,4 +106,3 @@ export function createBlenderRunner(
     },
   }
 }
-

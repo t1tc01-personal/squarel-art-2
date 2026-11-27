@@ -120,6 +120,14 @@ describe('createBlenderRunner', () => {
     )
   })
 
+  it('a non-zero exit with result.error reports the error, not the exit', async () => {
+    const exec: ExecFn = async (_f, a) => {
+      writeFileSync(a[a.length - 1], JSON.stringify({ schema: 1, error: 'Traceback: no armature' }))
+      throw Object.assign(new Error('exit 1'), { stderr: 'Read blend: x', stdout: '' })
+    }
+    await expect(createBlenderRunner('b', { exec }).run(JOB, {})).rejects.toThrow('Traceback: no armature')
+  })
+
   it('result.error rejects with that message', async () => {
     const exec: ExecFn = async (_f, a) => {
       writeFileSync(a[a.length - 1], JSON.stringify({ ...OK, error: 'unknown part "tail"' }))
