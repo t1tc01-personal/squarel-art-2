@@ -363,6 +363,7 @@ function spriteSheet(
     height: rows * fh,
     data: new Uint8ClampedArray(cols * fw * rows * fh * 4),
   }
+  const rig = doc.meta.rig
   const frames = doc.frames.map((f, i) => {
     const r = upscale({ data: composeFrame(doc, f.id), width: doc.width, height: doc.height }, scale)
     const ox = (i % cols) * fw
@@ -377,6 +378,7 @@ function spriteSheet(
       spriteSourceSize: { x: 0, y: 0, w: fw, h: fh },
       sourceSize: { w: fw, h: fh },
       duration: f.durationMs,
+      ...rigFrameFields(doc, f.id, scale),
     }
   })
   const json = {
@@ -394,9 +396,27 @@ function spriteSheet(
         to: t.to,
         direction: 'forward',
       })),
+      ...(rig ? { pivot: { x: rig.pivot[0] * scale, y: rig.pivot[1] * scale } } : {}),
     },
   }
   return { sheet, json }
+}
+
+/** Rig data for one frame, in sheet pixels: socket points and the root motion to apply after the frame. */
+function rigFrameFields(doc: PixelDoc, frameId: string, scale: number) {
+  const rig = doc.meta.rig
+  const sockets = rig?.sockets?.[frameId]
+  const move = rig?.rootMotion?.[frameId]
+  return {
+    ...(sockets
+      ? {
+          sockets: Object.fromEntries(
+            Object.entries(sockets).map(([k, [x, y]]) => [k, { x: x * scale, y: y * scale }]),
+          ),
+        }
+      : {}),
+    ...(move ? { rootMotion: { dx: move[0] * scale, dy: move[1] * scale } } : {}),
+  }
 }
 
 const scaleOpt = z.number().int().min(1).max(32)
