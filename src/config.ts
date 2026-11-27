@@ -15,6 +15,8 @@ export interface Config {
   previewPx: number
   bridgePort: number
   asepritePath?: string
+  /** Blender for rigs; found under Program Files when unset. */
+  blenderPath?: string
 }
 
 let envLoaded = false
@@ -47,6 +49,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     previewPx: Number(e.PREVIEW_DEFAULT_PX ?? 256),
     bridgePort: Number(e.BRIDGE_PORT ?? 4321),
     asepritePath: e.ASEPRITE_PATH || undefined,
+    blenderPath: e.BLENDER_PATH || undefined,
   }
   return { ...cfg, ...overrides }
 }

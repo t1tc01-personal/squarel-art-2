@@ -2,6 +2,8 @@ import { join } from 'node:path'
 import { type Config, loadConfig } from '../config.ts'
 import { createLogger, type Logger } from '../log.ts'
 import { defaultProviders, type ProviderMap, ProviderRouter } from '../providers/router.ts'
+import { createBlenderRunner, findBlender } from '../rig/blender.ts'
+import type { RigRunner } from '../shared/rig.ts'
 import type { Source } from '../shared/types.ts'
 import { Store } from '../store/store.ts'
 import { UsageLog } from '../store/usage.ts'
@@ -20,6 +22,8 @@ export interface CreateContextOptions {
   projectStart?: string
   /** Makes the project's art store reject writes with this message. */
   readOnly?: string
+  /** Rig job runner; default: Blender when found, `null` for none. */
+  rig?: RigRunner | null
 }
 
 export const LEGACY_READ_ONLY = 'Legacy art is read-only: move it into a project with art_import first.'
@@ -48,5 +52,11 @@ export async function createToolContext(o: CreateContextOptions = {}): Promise<T
     session: { workspace, duplicateOf },
     source: o.source ?? 'claude',
     editor: o.editor,
+    rig: o.rig === undefined ? defaultRigRunner(config) : (o.rig ?? undefined),
   }
+}
+
+function defaultRigRunner(config: Config): RigRunner | undefined {
+  const exe = findBlender(config)
+  return exe ? createBlenderRunner(exe) : undefined
 }

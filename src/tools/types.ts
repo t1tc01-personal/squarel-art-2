@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import type { Config } from '../config.ts'
 import type { Logger } from '../log.ts'
 import type { ProviderRouter } from '../providers/router.ts'
+import type { RigRunner } from '../shared/rig.ts'
 import type { Source } from '../shared/types.ts'
 import type { Store } from '../store/store.ts'
 import type { UsageLog } from '../store/usage.ts'
@@ -69,6 +70,8 @@ export interface ToolContext {
   editor?: EditorHost
   /** Called after every commit (the in-process bridge pushes it to Aseprite immediately). */
   onCommit?: (slug: string, versionId: string) => void
+  /** Runs rig jobs (Blender); absent when Blender is not installed. */
+  rig?: RigRunner
 }
 
 export interface ToolDef<S extends z.ZodObject<any> = z.ZodObject<any>> {
