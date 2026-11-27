@@ -107,6 +107,11 @@ describe('outline', () => {
     expect(detectOutline(p)).toBeNull()
   })
 
+  it('a one-color part has no outline', () => {
+    const p: PartImage = { id: 'x', x: 0, y: 0, w: 3, h: 3, px: new Uint8Array(9).fill(k) }
+    expect(detectOutline(p)).toBeNull()
+  })
+
   it('peel keeps the helmet visor slit', () => {
     const head = parts.find((p) => p.id === 'head')!
     const peeled = peelOutline(head, k)
@@ -165,6 +170,20 @@ describe('prepareRig', () => {
           expect(Math.hypot(...a.idColor.map((v, i) => v - b.idColor[i]))).toBeGreaterThanOrEqual(60)
     expect(r.sockets.map((s) => s.name).sort()).toEqual(['grip', 'tip'])
     expect(r.sockets.find((s) => s.name === 'grip')!.at).toEqual([37, 40]) // parentHand of arm_f_lower + offset
+  })
+
+  it('warns when overlapping parts share their main color', () => {
+    const d = knightDoc()
+    expect(prepareRig(d, T).warnings.filter((w) => w.includes('share'))).toEqual([])
+    // Repaint the front upper arm all #94b0c2, outline included: nothing separates it from the torso.
+    const arm = cel(d, 'arm_f_upper')
+    const l = d.palette.indexOf('#94b0c2ff')
+    arm.forEach((v, i) => {
+      if (v) arm[i] = l
+    })
+    expect(prepareRig(d, T).warnings).toContain(
+      'torso and arm_f_upper share #94b0c2: hard to tell apart where they overlap',
+    )
   })
 
   it('keeps given joints for existing parts and computes new ones', () => {

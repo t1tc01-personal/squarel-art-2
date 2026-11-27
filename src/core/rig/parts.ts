@@ -2,6 +2,7 @@ import type { RigTemplate } from '../../shared/rig.ts'
 import type { PixelDoc } from '../../shared/types.ts'
 import { celKey } from '../codec.ts'
 import { hexToLab, type Lab, oklabToRgb, parseHex, toHex } from '../color.ts'
+import { sameColorOverlaps } from './post.ts'
 
 /** Opaque bounding box of one part layer, palette indices (0 = empty). Doc coords. */
 export interface PartImage {
@@ -120,21 +121,31 @@ const isEdge = (p: PartImage, x: number, y: number) =>
   !p.px[(y - 1) * p.w + x] ||
   !p.px[(y + 1) * p.w + x]
 
-/** Most common edge color when it covers ≥ 60% of the edge pixels. */
+/** Most common edge color when it covers ≥ 60% of the edge pixels and is not also the inner fill. */
 export function detectOutline(part: PartImage): number | null {
   const counts = new Map<number, number>()
   let total = 0
+  const inner = new Map<number, number>()
+  let innerTotal = 0
   for (let y = 0; y < part.h; y++)
     for (let x = 0; x < part.w; x++) {
       const v = part.px[y * part.w + x]
-      if (!v || !isEdge(part, x, y)) continue
+      if (!v) continue
+      if (!isEdge(part, x, y)) {
+        inner.set(v, (inner.get(v) ?? 0) + 1)
+        innerTotal++
+        continue
+      }
       counts.set(v, (counts.get(v) ?? 0) + 1)
       total++
     }
   let best: number | null = null
   let n = 0
   for (const [v, c] of counts) if (c > n) [best, n] = [v, c]
-  return best !== null && n >= 0.6 * total ? best : null
+  if (best === null || n < 0.6 * total) return null
+  // The fill of a one-color part is not an outline.
+  if (innerTotal > 0 && (inner.get(best) ?? 0) >= 0.5 * innerTotal) return null
+  return best
 }
 
 /** Clear edge pixels of the outline color; inner outline pixels (a visor slit) stay. */
@@ -365,7 +376,7 @@ export function prepareRig(
           : ([spanCenter(p, p.h - 1), p.y + p.h] as Pt)
     sockets.push({ name, part, at: toCanvas(at) })
   }
-  warnings.push(...sameColorOverlapsStub())
+  warnings.push(...sameColorOverlaps(prepared, doc.palette))
   return {
     template,
     parts: prepared,
@@ -379,6 +390,3 @@ export function prepareRig(
     warnings,
   }
 }
-
-/** Replaced by post.sameColorOverlaps in Task 5. */
-const sameColorOverlapsStub = (): string[] => []
