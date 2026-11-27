@@ -157,13 +157,18 @@ export class Store {
     return p
   }
 
-  /** Create the root (and, for a project store, its .gitignore unless one exists). */
+  /** Create the root and, for a project store, its .gitignore (missing lines are appended, user lines kept). */
   async init(): Promise<void> {
     if (this.readOnly) return
     await mkdir(this.root, { recursive: true })
     if (this.project) {
       const ignore = join(this.root, '.gitignore')
-      if (!(await exists(ignore))) await writeFile(ignore, ART_GITIGNORE)
+      if (!(await exists(ignore))) return writeFile(ignore, ART_GITIGNORE)
+      const text = await readFile(ignore, 'utf8')
+      const have = new Set(text.split(/\r?\n/).map((l) => l.trim()))
+      const missing = ART_GITIGNORE.split('\n').filter((l) => l && !have.has(l))
+      const glue = text === '' || text.endsWith('\n') ? '' : '\n'
+      if (missing.length) await appendFile(ignore, `${glue}${missing.join('\n')}\n`)
     }
   }
 

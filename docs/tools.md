@@ -2,7 +2,7 @@
 
 > File này được sinh bởi `pnpm docs:tools` từ schema zod trong `src/tools`. Đừng sửa tay.
 
-Tổng cộng **43 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
+Tổng cộng **45 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
 
 ## `art_list` — List arts
 
@@ -491,6 +491,26 @@ Show the art in Aseprite for hand drawing. Changes made there sync back automati
 Spend on image providers today / this month, Cloudflare free neurons left, daily cap, configured providers.
 
 _chỉ đọc_
+
+## `rig_create` — Create a Blender rig
+
+Rig a parts art (one layer per body part, named like the template: torso, head, arm_f_upper…) in Blender, or start from a grey mannequin. Far-side limbs are derived when missing. Needs Blender 4.2+.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
+| `mannequin` | object |  | Create a new grey mannequin parts art of this height instead of using `art`. |
+| `template` | string |  | Rig template (rig_templates lists them). (mặc định `"humanoid-side"`) |
+| `rebuild` | boolean |  | Rebuild an existing rig from scratch (the old rig.blend goes to rig/history/). |
+
+## `rig_render` — Render the rig
+
+Render every animation in the rig (including ones edited in Blender) into the sprites art: clean 1 px outline, pivot and sockets in meta. Hand touch-ups on other layers are kept.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
+| `preview` | integer |  | Size (px, longest side) of a sprite-sheet preview; 0 = none (default). (mặc định `0`) |
 
 ## Preset xuất file
 

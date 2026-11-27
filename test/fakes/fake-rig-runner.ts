@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { decodePng, encodePng } from '../../src/core/png.ts'
 import type {
@@ -14,7 +14,8 @@ import type {
 interface State {
   canvas: number
   scale: number
-  parts: RigJobPart[]
+  /** Like Blender's packed images, the PNG bytes travel with the state (base64). */
+  parts: (RigJobPart & { data: string })[]
   sockets: NonNullable<RigJob['sockets']>
   actions: Map<string, RigJobAction>
 }
@@ -23,12 +24,11 @@ const hash = (a: RigJobAction) => createHash('sha1').update(JSON.stringify(a.key
 
 /**
  * CPU stand-in for Blender: renders the rest pose (rotations ignored) at `scale`, shifted by the root bob.
- * Keeps one state per blend path so later jobs see earlier parts and actions.
+ * Its "blend" is a JSON file holding the parts, sockets and actions, so a renamed blend keeps working.
  */
 export function createFakeRigRunner(
   o: { failWith?: string; actionsOverride?: (a: RigJobResult['actions']) => RigJobResult['actions'] } = {},
 ): RigRunner & { jobs: RigJob[]; blends: string[] } {
-  const states = new Map<string, State>()
   const jobs: RigJob[] = []
   const blends: string[] = []
   return {
@@ -38,11 +38,14 @@ export function createFakeRigRunner(
       jobs.push(structuredClone(job))
       if (blend) blends.push(blend)
       if (o.failWith) throw new Error(o.failWith)
-      const prev = blend ? states.get(blend) : undefined
+      const prev = blend && existsSync(blend) ? readState(blend) : undefined
       const state: State = {
         canvas: job.canvas,
         scale: job.scale,
-        parts: job.parts ?? prev?.parts ?? [],
+        parts:
+          job.parts?.map((p) => ({ ...p, data: readFileSync(p.png).toString('base64') })) ??
+          prev?.parts ??
+          [],
         sockets: job.sockets ?? prev?.sockets ?? [],
         actions: new Map(prev?.actions),
       }
@@ -61,10 +64,8 @@ export function createFakeRigRunner(
       }
       if (job.blendOut) {
         mkdirSync(dirname(job.blendOut), { recursive: true })
-        writeFileSync(job.blendOut, '')
-        states.set(job.blendOut, state)
+        writeFileSync(job.blendOut, JSON.stringify({ ...state, actions: [...state.actions.values()] }))
       }
-      if (blend) states.set(blend, state)
       let actions = [...state.actions.values()].map((a) => ({
         name: a.name,
         fps: a.fps,
@@ -86,6 +87,13 @@ export function createFakeRigRunner(
   }
 }
 
+function readState(blend: string): State | undefined {
+  const text = readFileSync(blend, 'utf8')
+  if (!text) return undefined
+  const raw = JSON.parse(text) as Omit<State, 'actions'> & { actions: RigJobAction[] }
+  return { ...raw, actions: new Map(raw.actions.map((a) => [a.name, a])) }
+}
+
 function bobAt(a: RigJobAction, f: number): number {
   let bob = 0
   for (const k of [...a.keys].sort((x, y) => x.f - y.f)) if (k.f <= f && k.bob !== undefined) bob = k.bob
@@ -94,7 +102,7 @@ function bobAt(a: RigJobAction, f: number): number {
 
 function renderAction(s: State, a: RigJobAction, outDir: string): RigJobFrame[] {
   const W = s.canvas * s.scale
-  const images = new Map(s.parts.map((p) => [p.id, decodePng(readFileSync(p.png))]))
+  const images = new Map(s.parts.map((p) => [p.id, decodePng(Buffer.from(p.data, 'base64'))]))
   const sorted = [...s.parts].sort((x, y) => x.order - y.order)
   mkdirSync(join(outDir, a.name), { recursive: true })
   const frames: RigJobFrame[] = []

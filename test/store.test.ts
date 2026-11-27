@@ -127,19 +127,23 @@ describe('store', () => {
     await expect(store.readProposal(p.slug, '../x')).rejects.toThrow()
   })
 
-  it('init on a project store writes .gitignore once and never overwrites it', async () => {
+  it('init writes .gitignore, and adds missing lines to an existing one keeping the rest', async () => {
     const ws = { id: 'w', name: 'W', folder: t.dir, home: t.dir, config: {} } as unknown as Workspace
     const root = join(t.dir, 'kept', 'squarel_art')
     const kept = new Store(root, { project: ws, hooks: false })
     mkdirSync(root, { recursive: true })
-    writeFileSync(join(root, '.gitignore'), 'custom\n')
+    writeFileSync(join(root, '.gitignore'), 'custom\n*/thumb.png\n')
     await kept.init()
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('custom\n')
+    await kept.init()
+    const lines = readFileSync(join(root, '.gitignore'), 'utf8').split('\n').filter(Boolean)
+    expect(lines[0]).toBe('custom')
+    for (const l of ART_GITIGNORE.split('\n').filter(Boolean))
+      expect(lines.filter((x) => x === l)).toEqual([l])
     const fresh = join(t.dir, 'fresh', 'squarel_art')
     await new Store(fresh, { project: ws, hooks: false }).init()
     expect(readFileSync(join(fresh, '.gitignore'), 'utf8')).toBe(ART_GITIGNORE)
     expect(ART_GITIGNORE).toBe(
-      '*/.lock\n*.tmp\n*/.work-*.json\n*/proposals/\n*/exports/\n*/work.aseprite\n*/thumb.png\n.*.importing/\n',
+      '*/.lock\n*.tmp\n*/.work-*.json\n*/proposals/\n*/exports/\n*/work.aseprite\n*/thumb.png\n.*.importing/\n*/rig/history/\n*/rig/renders/\n',
     )
   })
 

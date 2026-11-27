@@ -29,6 +29,8 @@ export const ART_GITIGNORE = `*/.lock
 */work.aseprite
 */thumb.png
 .*.importing/
+*/rig/history/
+*/rig/renders/
 `
 
 export type WorkspaceDefaults = {
