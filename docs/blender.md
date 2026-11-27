@@ -54,7 +54,7 @@ Xuất bằng preset `game-spritesheet`: JSON có thêm `meta.pivot`, và mỗi 
 Báo cáo sau mỗi lần render, ví dụ:
 
 ```
-Rendered knight-sprites v000004: run 8 frames (664 ms), attack 3 frames (830 ms). Outline gaps 0, clipped frames 0, blink 888, orphan 98.
+Rendered knight-sprites v000001: attack 10 frames (830 ms). Outline gaps 0, clipped frames 0, blink 582, orphan 108.
 ```
 
 - **Outline gaps** phải bằng 0: số pixel ở mép hình không phải màu viền.
