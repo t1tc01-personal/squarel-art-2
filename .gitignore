@@ -14,3 +14,7 @@ launcher/dist/
 launcher/build/
 launcher/test-results/
 launcher/playwright-report/
+
+# Python bytecode (Blender writes it next to integrations/blender/squarel_rig)
+__pycache__/
+*.pyc

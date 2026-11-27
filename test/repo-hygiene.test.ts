@@ -50,7 +50,9 @@ describe.skipIf(!files)('repository hygiene (public repo)', () => {
         f.endsWith('.aseprite-extension') ||
         /(^|\/)logs?\//.test(f) ||
         f.startsWith('evals/out/') ||
-        /(^|\/)\.claude\/settings\.local\.json$/.test(f),
+        /(^|\/)\.claude\/settings\.local\.json$/.test(f) ||
+        /(^|\/)__pycache__\//.test(f) ||
+        f.endsWith('.pyc'),
     )
     expect(forbidden).toEqual([])
   })
