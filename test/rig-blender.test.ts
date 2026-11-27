@@ -1,13 +1,16 @@
 // Real-Blender tests: skipped when Blender is not installed. Run with `pnpm blender:test`.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '../src/config.ts'
+import { celKey } from '../src/core/codec.ts'
 import { decodePng, encodePng } from '../src/core/png.ts'
 import { resolveMotion } from '../src/core/rig/motion.ts'
 import { type PreparedRig, prepareRig } from '../src/core/rig/parts.ts'
 import { composeRigFrame } from '../src/core/rig/post.ts'
 import { knightDoc } from '../src/core/rig/samples.ts'
+import { silentLogger } from '../src/log.ts'
+import { MockProvider } from '../src/providers/mock.ts'
 import { createBlenderRunner, findBlender } from '../src/rig/blender.ts'
 import {
   MotionSchema,
@@ -17,9 +20,12 @@ import {
   type RigJobResult,
   type RigRunner,
 } from '../src/shared/rig.ts'
+import { createToolContext } from '../src/tools/context.ts'
+import { runTool } from '../src/tools/registry.ts'
 import { loadTemplate } from '../src/tools/rig-assets.ts'
+import type { ToolContext } from '../src/tools/types.ts'
 import { createFakeRigRunner } from './fakes/fake-rig-runner.ts'
-import { tempDir } from './helpers.ts'
+import { makeProjectFolder, tempDir } from './helpers.ts'
 
 const exe = findBlender(loadConfig())
 const T = loadTemplate('humanoid-side')
@@ -219,5 +225,85 @@ describe.skipIf(!exe)('real Blender', { timeout: 180_000 }, () => {
     )
     expect(r.renders!.still).toHaveLength(1)
     expect(readFileSync(join(dir, 'out', r.renders!.still[0].color)).length).toBeGreaterThan(0)
+  })
+})
+
+describe.skipIf(!exe)('rig tools end to end with real Blender', { timeout: 180_000 }, () => {
+  let t: ReturnType<typeof tempDir>
+  let ctx: ToolContext
+  let slug: string
+
+  const timed = async (name: string, input: Record<string, unknown>) => {
+    const t0 = Date.now()
+    const r = await runTool(name, input, ctx)
+    const s = (Date.now() - t0) / 1000
+    expect(s, `${name} took ${s.toFixed(1)} s`).toBeLessThan(20)
+    return r
+  }
+  const renderCels = async (version?: string) => {
+    const doc = version
+      ? await ctx.arts!.readVersion(`${slug}-sprites`, version)
+      : (await ctx.arts!.readHead(`${slug}-sprites`)).doc
+    const render = doc.layers.find((l) => l.name === 'render')!
+    return { doc, cels: doc.frames.map((f) => doc.cels[celKey(render.id, f.id)]) }
+  }
+
+  beforeAll(async () => {
+    t = tempDir()
+    const parent = join(t.dir, 'Dự án e2e')
+    mkdirSync(parent)
+    ctx = await createToolContext({
+      projectStart: makeProjectFolder(parent),
+      config: { dataDir: t.dir, imageProvider: 'mock' },
+      providers: { mock: new MockProvider() },
+      log: silentLogger,
+    })
+    slug = (await ctx.arts!.createProject({ name: 'knight', doc: knightDoc(), source: 'claude' })).slug
+  }, 60_000)
+  afterAll(() => t?.cleanup())
+
+  it('rigs, animates and renders the knight cleanly', async () => {
+    await timed('rig_create', { art: slug })
+    const dir = ctx.arts!.projectPath(slug, 'rig', 'motions')
+    mkdirSync(dir, { recursive: true })
+    for (const id of ['run', 'attack'])
+      copyFileSync(join(import.meta.dirname, 'fixtures/rig/motions', `${id}.json`), join(dir, `${id}.json`))
+    const r = await timed('rig_animate', { art: slug, add: [{ motion: 'run' }, { motion: 'attack' }] })
+    expect(r.text).toMatch(/run 8 frames/)
+    expect(r.text).toMatch(/Outline gaps 0, clipped frames 0/)
+    // Every silhouette pixel is outline: no gaps where parts rotate.
+    const { doc, cels } = await renderCels()
+    const k = doc.palette.indexOf('#1a1c2cff')
+    const N = doc.width
+    for (const c of cels) {
+      let gaps = 0
+      c.forEach((v, i) => {
+        if (!v || v === k) return
+        const x = i % N
+        const y = Math.floor(i / N)
+        const edge =
+          x === 0 || y === 0 || x === N - 1 || y === N - 1 || !c[i - 1] || !c[i + 1] || !c[i - N] || !c[i + N]
+        if (edge) gaps++
+      })
+      expect(gaps).toBe(0)
+    }
+  })
+
+  it('re-renders identically', async () => {
+    const first = (await ctx.arts!.readHead(`${slug}-sprites`)).versionId
+    await timed('rig_render', { art: slug })
+    const a = await renderCels(first)
+    const b = await renderCels()
+    expect(b.cels.length).toBe(a.cels.length)
+    b.cels.forEach((c, i) => {
+      expect(Buffer.compare(Buffer.from(c), Buffer.from(a.cels[i]))).toBe(0)
+    })
+  })
+
+  it('exports a sprite sheet with pivot and sockets', async () => {
+    const ex = await timed('export', { art: `${slug}-sprites`, preset: 'game-spritesheet' })
+    const json = JSON.parse(readFileSync(ex.files!.find((f) => f.endsWith('.json'))!, 'utf8'))
+    expect(json.meta.pivot).toEqual({ x: 36, y: 51 })
+    expect(json.frames[0].sockets.grip).toEqual({ x: expect.any(Number), y: expect.any(Number) })
   })
 })

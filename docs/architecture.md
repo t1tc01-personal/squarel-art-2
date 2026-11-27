@@ -71,6 +71,9 @@ flowchart TB
   tools[src/tools] --> store
   tools --> providers
   tools --> core
+  tools --> rig[src/rig]
+  rig --> shared
+  rig -. job.json .-> blender[integrations/blender - Python]
   store[src/store] --> core
   providers[src/providers] --> shared
   core[src/core] --> shared[src/shared]
@@ -83,7 +86,9 @@ flowchart TB
 | `store` | Node | Đọc/ghi `DATA_DIR`, version, proposal, khoá file, nhật ký chi phí | `core`, `shared` |
 | `providers` | Node | Gọi API ảnh, router, retry, ngân sách | `shared` |
 | `tools` | Node | Logic nghiệp vụ của từng tool | `core`, `store`, `providers`, `shared` |
+| `rig` | Node | Tìm Blender, chạy một job (`job.json` → `result.json`) trong tiến trình Blender nền | `shared` (được `tools` dùng) |
 | `mcp` / `cli` / `bridge` | Node | Lớp vỏ: chuyển đổi giao thức | `tools` (bridge dùng thêm `store` để đọc head và tính diff) |
+| `integrations/blender` | Python trong Blender | Dựng armature, đặt key, render hai lượt. Không tính pixel hay chuyển động. Xem [blender.md](blender.md) | Không import code TS. Chỉ đọc `job.json`, ghi `result.json` |
 | `integrations/aseprite` | Lua trong Aseprite | Extension đồng bộ + script batch `doc.json ↔ .aseprite` | Không import code TS. Chỉ nói chuyện qua giao thức bridge (mục 9) |
 
 Quy tắc này được **kiểm tra tự động bằng `dependency-cruiser`** trong `pnpm lint`. Ví dụ: nếu `core` import `fs` thì lint báo lỗi.
