@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml/badge.svg)](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/t1tc01-personal/squarel-art-2?include_prereleases&sort=semver)](https://github.com/t1tc01-personal/squarel-art-2/releases)
-[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE.md)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE.md)
 ![Node ≥ 22.18](https://img.shields.io/badge/node-%E2%89%A5%2022.18-339933?logo=node.js&logoColor=white)
 ![Platform: Windows](https://img.shields.io/badge/launcher-Windows-0078D4?logo=windows&logoColor=white)
 
@@ -147,9 +147,9 @@ Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING
 
 ## License
 
-Squarel Art is **source-available** under the [PolyForm Shield 1.0.0](LICENSE.md) license.
+Squarel Art is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE.md) (GPL-3.0-or-later).
 
-- **You may** use it for free (personally, at work, in a company), sell what you make with it (game sprites, printed shirts, stickers…), modify it, and share it with the license attached.
-- **You may not** use this code to build or offer a product that **competes** with Squarel Art, paid or free (for example, rebranding and republishing it, or running an AI pixel-art service on top of it).
+- **You may** use it for any purpose, including at work and commercially, sell what you make with it (game sprites, printed shirts, stickers…), study and modify it, and share it.
+- **If you distribute** Squarel Art or a modified version, you must license it under the GPL too and provide its source code.
 
-Third-party libraries keep their own licenses. Aseprite is covered by its own EULA. This summary is not legal advice; [LICENSE.md](LICENSE.md) is the binding text.
+Releases up to v0.4.6 were published under PolyForm Shield 1.0.0. Third-party libraries keep their own licenses. Aseprite is covered by its own EULA. This summary is not legal advice; [LICENSE.md](LICENSE.md) is the binding text.

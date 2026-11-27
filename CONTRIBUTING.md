@@ -65,4 +65,4 @@ This repository is public. Pull requests that break these rules cannot be merged
 
 ## License of contributions
 
-Squarel Art is licensed under [PolyForm Shield 1.0.0](LICENSE.md). By submitting a contribution, you agree that it is provided under the same license and that you have the right to submit it.
+Squarel Art is licensed under the [GNU General Public License v3.0 or later](LICENSE.md). By submitting a contribution, you agree that it is provided under the same license and that you have the right to submit it.

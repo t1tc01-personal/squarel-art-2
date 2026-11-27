@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- License: Squarel Art is now GPL-3.0-or-later (was PolyForm Shield 1.0.0), so the planned Blender add-on, which must be GPL-compatible, can live in the same repository. Releases up to 0.4.6 keep their PolyForm Shield license.
+
 ## [0.4.6] - 2026-11-25
 
 ### Added

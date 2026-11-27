@@ -1,7 +1,7 @@
 # Squarel Art Launcher packaging (electron-builder). Build: `pnpm dist` (see docs/release.md).
 appId: art.squarel.launcher
 productName: Squarel Art Launcher
-copyright: Copyright (c) Squarel Art. PolyForm Shield 1.0.0.
+copyright: Copyright (c) Squarel Art. GPL-3.0-or-later.
 
 directories:
   output: dist

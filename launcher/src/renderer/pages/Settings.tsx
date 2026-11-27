@@ -308,7 +308,7 @@ export function Settings() {
                       .catch((e) => notify({ label: 'LICENSE.md', kind: 'error', text: errorText(e) }))
                   }
                 >
-                  PolyForm Shield 1.0.0 (LICENSE.md)
+                  GPL-3.0-or-later (LICENSE.md)
                 </button>
               </dd>
               <dt className="caption">Mã nguồn</dt>

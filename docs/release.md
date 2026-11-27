@@ -119,7 +119,7 @@ Windows Sandbox có sẵn trên Windows 11 Pro (bật trong *Turn Windows featur
 - [ ] Cài exe, qua cảnh báo SmartScreen ("More info → Run anyway").
 - [ ] Đi hết wizard ở chế độ "Dùng repo đã clone" trỏ vào repo này → tới Trang chủ, panel Kết nối hiện bridge và Aseprite.
 - [ ] Bấm mở Aseprite từ launcher: Aseprite thật mở lên (spawn tách khỏi launcher), đóng launcher thì Aseprite vẫn chạy.
-- [ ] Cài đặt → Giới thiệu → "PolyForm Shield 1.0.0 (LICENSE.md)" mở được `resources\LICENSE.md` của bản đã cài.
+- [ ] Cài đặt → Giới thiệu → "GPL-3.0-or-later (LICENSE.md)" mở được `resources\LICENSE.md` của bản đã cài.
 - [ ] Mở một project gần đây: `open_in_editor` gửi qua bridge, Aseprite mở đúng project.
 - [ ] Bước cài công cụ trong wizard: cửa sổ terminal (`cmd /c start`) mở đúng, đường dẫn có dấu cách không vỡ.
 - [ ] winget hỏi quyền admin và điều khoản trong cửa sổ đó, trả lời được.

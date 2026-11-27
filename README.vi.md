@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml/badge.svg)](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/t1tc01-personal/squarel-art-2?include_prereleases&sort=semver)](https://github.com/t1tc01-personal/squarel-art-2/releases)
-[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE.md)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE.md)
 ![Node ≥ 22.18](https://img.shields.io/badge/node-%E2%89%A5%2022.18-339933?logo=node.js&logoColor=white)
 ![Platform: Windows](https://img.shields.io/badge/launcher-Windows-0078D4?logo=windows&logoColor=white)
 
@@ -147,9 +147,9 @@ Rất hoan nghênh issue và pull request. Vui lòng đọc [CONTRIBUTING.md](CO
 
 ## Giấy phép
 
-Squarel Art là phần mềm **source-available** theo giấy phép [PolyForm Shield 1.0.0](LICENSE.md).
+Squarel Art là phần mềm tự do theo giấy phép [GNU General Public License v3.0 trở lên](LICENSE.md) (GPL-3.0-or-later).
 
-- **Bạn được phép** dùng miễn phí (cá nhân, công việc, công ty), bán những gì bạn làm ra bằng nó (sprite game, áo in, sticker…), sửa đổi nó, và chia sẻ lại kèm giấy phép.
-- **Bạn không được phép** dùng code này để làm hoặc cung cấp một sản phẩm **cạnh tranh** với Squarel Art, dù bán hay miễn phí (ví dụ: đổi tên rồi phát hành lại, hoặc dựng một dịch vụ tạo pixel art bằng AI dựa trên nó).
+- **Bạn được phép** dùng cho mọi mục đích, kể cả trong công việc và để kiếm tiền; bán những gì bạn làm ra bằng nó (sprite game, áo in, sticker…); đọc, sửa và chia sẻ lại.
+- **Khi phân phối** Squarel Art hoặc bản đã sửa, bạn phải phát hành theo cùng giấy phép GPL và cung cấp mã nguồn.
 
-Thư viện bên thứ ba giữ giấy phép riêng của chúng. Aseprite theo EULA riêng. Phần tóm tắt này không phải tư vấn pháp lý; [LICENSE.md](LICENSE.md) mới là văn bản có hiệu lực.
+Các bản phát hành tới v0.4.6 dùng giấy phép PolyForm Shield 1.0.0. Thư viện bên thứ ba giữ giấy phép riêng của chúng. Aseprite theo EULA riêng. Phần tóm tắt này không phải tư vấn pháp lý; [LICENSE.md](LICENSE.md) mới là văn bản có hiệu lực.

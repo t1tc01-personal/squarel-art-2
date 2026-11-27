@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml/badge.svg)](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/t1tc01-personal/squarel-art-2?include_prereleases&sort=semver)](https://github.com/t1tc01-personal/squarel-art-2/releases)
-[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE.md)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE.md)
 ![Node ≥ 22.18](https://img.shields.io/badge/node-%E2%89%A5%2022.18-339933?logo=node.js&logoColor=white)
 ![Platform: Windows](https://img.shields.io/badge/launcher-Windows-0078D4?logo=windows&logoColor=white)
 
@@ -147,9 +147,9 @@ services/       선택적 로컬 Stable Diffusion 서비스 (Python)
 
 ## 라이선스
 
-Squarel Art는 [PolyForm Shield 1.0.0](LICENSE.md) 라이선스에 따른 **소스 공개(source-available)** 소프트웨어입니다.
+Squarel Art는 [GNU General Public License v3.0 이상](LICENSE.md)(GPL-3.0-or-later)에 따른 자유 소프트웨어입니다.
 
-- **허용되는 일:** 무료로 사용(개인, 업무, 회사 모두 가능), 이를 이용해 만든 결과물 판매(게임 스프라이트, 인쇄한 셔츠, 스티커 등), 수정, 라이선스를 첨부한 재배포.
-- **허용되지 않는 일:** 이 코드를 사용해 Squarel Art와 **경쟁하는** 제품을 유료·무료를 막론하고 만들거나 제공하는 것(예: 이름만 바꿔 다시 배포하거나, 이를 기반으로 AI 픽셀 아트 서비스를 운영하는 경우).
+- **허용되는 일:** 업무와 상업적 용도를 포함한 모든 목적의 사용, 이를 이용해 만든 결과물 판매(게임 스프라이트, 인쇄한 셔츠, 스티커 등), 코드 열람과 수정, 재배포.
+- **배포할 때:** Squarel Art나 수정한 버전을 배포하려면 같은 GPL 라이선스로 공개하고 소스 코드를 제공해야 합니다.
 
-서드파티 라이브러리는 각자의 라이선스를 따릅니다. Aseprite는 자체 EULA의 적용을 받습니다. 이 요약은 법률 자문이 아니며, 구속력이 있는 것은 [LICENSE.md](LICENSE.md)의 본문입니다.
+v0.4.6까지의 릴리스는 PolyForm Shield 1.0.0으로 배포되었습니다. 서드파티 라이브러리는 각자의 라이선스를 따릅니다. Aseprite는 자체 EULA의 적용을 받습니다. 이 요약은 법률 자문이 아니며, 구속력이 있는 것은 [LICENSE.md](LICENSE.md)의 본문입니다.

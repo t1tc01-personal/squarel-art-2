@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml/badge.svg)](https://github.com/t1tc01-personal/squarel-art-2/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/t1tc01-personal/squarel-art-2?include_prereleases&sort=semver)](https://github.com/t1tc01-personal/squarel-art-2/releases)
-[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE.md)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE.md)
 ![Node ≥ 22.18](https://img.shields.io/badge/node-%E2%89%A5%2022.18-339933?logo=node.js&logoColor=white)
 ![Platform: Windows](https://img.shields.io/badge/launcher-Windows-0078D4?logo=windows&logoColor=white)
 
@@ -147,9 +147,9 @@ services/       optional local Stable Diffusion service (Python)
 
 ## 许可证
 
-Squarel Art 以 [PolyForm Shield 1.0.0](LICENSE.md) 许可证提供**源码可用**（source-available）授权。
+Squarel Art 是自由软件，以 [GNU 通用公共许可证 v3.0 或更高版本](LICENSE.md)（GPL-3.0-or-later）授权。
 
-- **你可以**免费使用（个人、工作或公司内均可），出售用它制作的成果（游戏精灵、印制的 T 恤、贴纸等），修改它，并在附带许可证的前提下分享它。
-- **你不可以**使用这些代码构建或提供与 Squarel Art **竞争**的产品，无论收费与否（例如更换品牌后重新发布，或在其之上运营 AI 像素画服务）。
+- **你可以**将它用于任何目的，包括工作和商业用途；出售用它制作的成果（游戏精灵、印制的 T 恤、贴纸等）；阅读、修改并分享它。
+- **分发时**，无论是 Squarel Art 本身还是修改版，都必须以同样的 GPL 许可证发布并提供源代码。
 
-第三方库保留各自的许可证。Aseprite 受其自身 EULA 约束。本摘要不构成法律意见；具有约束力的文本以 [LICENSE.md](LICENSE.md) 为准。
+v0.4.6 及之前的版本以 PolyForm Shield 1.0.0 发布。第三方库保留各自的许可证。Aseprite 受其自身 EULA 约束。本摘要不构成法律意见；具有约束力的文本以 [LICENSE.md](LICENSE.md) 为准。
