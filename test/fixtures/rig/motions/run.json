@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "id": "run",
+  "template": "humanoid-side",
+  "name": "Run",
+  "description": "Spike run cycle, in place.",
+  "loop": true,
+  "fps": 12,
+  "length": 8,
+  "keys": [
+    {
+      "f": 0,
+      "rot": {
+        "torso": 10,
+        "head": -6,
+        "leg_f_upper": -40,
+        "leg_f_lower": 15,
+        "leg_b_upper": 35,
+        "leg_b_lower": 70,
+        "arm_f_upper": 40,
+        "arm_f_lower": -50,
+        "arm_b_upper": -45,
+        "arm_b_lower": -60,
+        "weapon": 110
+      },
+      "bob": 0
+    },
+    {
+      "f": 1,
+      "rot": {},
+      "bob": -1
+    },
+    {
+      "f": 2,
+      "rot": {
+        "torso": 12,
+        "head": -6,
+        "leg_f_upper": -5,
+        "leg_f_lower": 10,
+        "leg_b_upper": 15,
+        "leg_b_lower": 95,
+        "arm_f_upper": 10,
+        "arm_f_lower": -60,
+        "arm_b_upper": -10,
+        "arm_b_lower": -60,
+        "weapon": 110
+      },
+      "bob": 0
+    },
+    {
+      "f": 3,
+      "rot": {},
+      "bob": 1
+    },
+    {
+      "f": 4,
+      "rot": {
+        "torso": 10,
+        "head": -6,
+        "leg_f_upper": 35,
+        "leg_f_lower": 70,
+        "leg_b_upper": -40,
+        "leg_b_lower": 15,
+        "arm_f_upper": -45,
+        "arm_f_lower": -60,
+        "arm_b_upper": 40,
+        "arm_b_lower": -50,
+        "weapon": 110
+      },
+      "bob": 0
+    },
+    {
+      "f": 5,
+      "rot": {},
+      "bob": -1
+    },
+    {
+      "f": 6,
+      "rot": {
+        "torso": 12,
+        "head": -6,
+        "leg_f_upper": 15,
+        "leg_f_lower": 95,
+        "leg_b_upper": -5,
+        "leg_b_lower": 10,
+        "arm_f_upper": -10,
+        "arm_f_lower": -60,
+        "arm_b_upper": 10,
+        "arm_b_lower": -60,
+        "weapon": 110
+      },
+      "bob": 0
+    },
+    {
+      "f": 7,
+      "rot": {},
+      "bob": 1
+    }
+  ]
+}
