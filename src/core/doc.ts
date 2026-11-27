@@ -131,6 +131,26 @@ export function validateDoc(doc: PixelDoc): void {
       for (let i = 0; i < c.length; i++) if (c[i] >= doc.palette.length) fail(`cel ${k} index out of palette`)
     }
   for (const k of Object.keys(doc.cels)) if (!expected.has(k)) fail(`orphan cel ${k}`)
+  if (doc.meta.rig !== undefined) validateRigMeta(doc.meta.rig, fail)
+}
+
+const isPair = (v: unknown): boolean =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n))
+
+function validateRigMeta(rig: unknown, fail: (m: string) => never): void {
+  const r = rig as Record<string, unknown>
+  if (typeof r !== 'object' || r === null) fail('meta.rig must be an object')
+  if (typeof r.parts !== 'string') fail('meta.rig.parts must be a string')
+  if (!isPair(r.pivot)) fail('meta.rig.pivot must be [x, y]')
+  const pairs = (name: string, v: unknown) => {
+    if (typeof v !== 'object' || v === null) fail(`meta.rig.${name} must be an object`)
+    for (const p of Object.values(v)) if (!isPair(p)) fail(`meta.rig.${name} values must be [x, y]`)
+  }
+  if (r.sockets !== undefined) {
+    if (typeof r.sockets !== 'object' || r.sockets === null) fail('meta.rig.sockets must be an object')
+    for (const [k, v] of Object.entries(r.sockets as object)) pairs(`sockets.${k}`, v)
+  }
+  if (r.rootMotion !== undefined) pairs('rootMotion', r.rootMotion)
 }
 
 /** Fill in missing cels and drop orphan ones. */

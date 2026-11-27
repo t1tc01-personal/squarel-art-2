@@ -1,7 +1,9 @@
+import type { RigMeta } from './rig.ts'
+
 export type Purpose = 'game' | 'print' | 'digital' | 'craft'
 export const PURPOSES: Purpose[] = ['game', 'print', 'digital', 'craft']
 
-export type Source = 'claude' | 'editor' | 'ai' | 'cli' | 'import'
+export type Source = 'claude' | 'editor' | 'ai' | 'cli' | 'import' | 'blender'
 
 export interface Layer {
   id: string
@@ -30,6 +32,8 @@ export interface DocMeta {
   tags?: AnimTag[]
   /** Upper bound on palette size the user wants to keep (default 256). */
   maxColors?: number
+  /** Set on sprite arts rendered from a rig. */
+  rig?: RigMeta
 }
 
 /** In-memory document. Cels hold palette indices (0 = transparent). */
