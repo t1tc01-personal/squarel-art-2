@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "id": "walk",
+  "template": "humanoid-side",
+  "name": "Walk",
+  "description": "Walk cycle in place, sword held low and forward.",
+  "loop": true,
+  "fps": 10,
+  "length": 8,
+  "keys": [
+    {
+      "f": 0,
+      "rot": {
+        "torso": 3,
+        "head": -2,
+        "arm_f_upper": 20,
+        "arm_f_lower": -15,
+        "weapon": 65,
+        "arm_b_upper": -20,
+        "arm_b_lower": -20,
+        "leg_f_upper": -25,
+        "leg_f_lower": 5,
+        "leg_b_upper": 25,
+        "leg_b_lower": 10
+      },
+      "bob": 0,
+      "note": "contact: front heel down"
+    },
+    {
+      "f": 1,
+      "rot": {
+        "leg_f_upper": -15,
+        "leg_f_lower": 15,
+        "leg_b_upper": 20,
+        "leg_b_lower": 30
+      },
+      "bob": -1,
+      "note": "down: weight on the front leg"
+    },
+    {
+      "f": 2,
+      "rot": {
+        "arm_f_upper": 0,
+        "arm_f_lower": -15,
+        "weapon": 85,
+        "arm_b_upper": 0,
+        "leg_f_upper": 0,
+        "leg_f_lower": 0,
+        "leg_b_upper": -5,
+        "leg_b_lower": 45
+      },
+      "bob": 0,
+      "note": "pass: back leg swings under the body"
+    },
+    {
+      "f": 3,
+      "rot": {
+        "leg_f_upper": 15,
+        "leg_f_lower": 5,
+        "leg_b_upper": -20,
+        "leg_b_lower": 25
+      },
+      "bob": 0,
+      "note": "up: push off"
+    },
+    {
+      "f": 4,
+      "rot": {
+        "arm_f_upper": -20,
+        "arm_f_lower": -20,
+        "weapon": 110,
+        "arm_b_upper": 20,
+        "arm_b_lower": -15,
+        "leg_f_upper": 25,
+        "leg_f_lower": 10,
+        "leg_b_upper": -25,
+        "leg_b_lower": 5
+      },
+      "bob": 0,
+      "note": "contact: back heel down"
+    },
+    {
+      "f": 5,
+      "rot": {
+        "leg_f_upper": 20,
+        "leg_f_lower": 30,
+        "leg_b_upper": -15,
+        "leg_b_lower": 15
+      },
+      "bob": -1,
+      "note": "down"
+    },
+    {
+      "f": 6,
+      "rot": {
+        "arm_f_upper": 0,
+        "arm_f_lower": -15,
+        "weapon": 85,
+        "arm_b_upper": 0,
+        "leg_f_upper": -5,
+        "leg_f_lower": 45,
+        "leg_b_upper": 0,
+        "leg_b_lower": 0
+      },
+      "bob": 0,
+      "note": "pass: front leg swings under the body"
+    },
+    {
+      "f": 7,
+      "rot": {
+        "leg_f_upper": -20,
+        "leg_f_lower": 25,
+        "leg_b_upper": 15,
+        "leg_b_lower": 5
+      },
+      "bob": 0,
+      "note": "up"
+    }
+  ]
+}

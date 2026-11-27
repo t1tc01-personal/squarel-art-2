@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "idle",
+  "template": "humanoid-side",
+  "name": "Idle",
+  "description": "Guard stance, breathing.",
+  "loop": true,
+  "fps": 8,
+  "length": 6,
+  "keys": [
+    {
+      "f": 0,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "arm_f_upper": -20,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40,
+        "leg_f_upper": -20,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 10
+      },
+      "bob": 0,
+      "note": "exhale: guard stance"
+    },
+    {
+      "f": 3,
+      "rot": {
+        "torso": 2,
+        "head": -1,
+        "arm_f_upper": -17,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 18
+      },
+      "bob": -1,
+      "note": "inhale: chest forward, shoulders drop a pixel"
+    }
+  ]
+}

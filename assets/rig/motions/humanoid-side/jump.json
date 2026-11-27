@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "id": "jump",
+  "template": "humanoid-side",
+  "name": "Jump",
+  "description": "Jump in place: crouch, launch, tuck, apex, fall, land. The game moves the character.",
+  "loop": false,
+  "fps": 12,
+  "length": 10,
+  "keys": [
+    {
+      "f": 0,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "arm_f_upper": -20,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40,
+        "leg_f_upper": -10,
+        "leg_f_lower": 5,
+        "leg_b_upper": 10,
+        "leg_b_lower": 5
+      },
+      "bob": 0,
+      "note": "stand"
+    },
+    {
+      "f": 1,
+      "rot": {
+        "torso": 15,
+        "head": -8,
+        "arm_f_upper": 20,
+        "arm_f_lower": -40,
+        "weapon": 90,
+        "arm_b_upper": 30,
+        "arm_b_lower": -20,
+        "leg_f_upper": -40,
+        "leg_f_lower": 60,
+        "leg_b_upper": -25,
+        "leg_b_lower": 55
+      },
+      "bob": -2,
+      "note": "crouch: anticipation"
+    },
+    {
+      "f": 2,
+      "rot": {
+        "torso": 5,
+        "head": -2,
+        "arm_f_upper": -60,
+        "arm_f_lower": -30,
+        "weapon": 135,
+        "arm_b_upper": -40,
+        "arm_b_lower": -30,
+        "leg_f_upper": 10,
+        "leg_f_lower": 5,
+        "leg_b_upper": 20,
+        "leg_b_lower": 10
+      },
+      "bob": 0,
+      "note": "launch: legs straight, arms up"
+    },
+    {
+      "f": 4,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "leg_f_upper": -65,
+        "leg_f_lower": 95,
+        "leg_b_upper": -45,
+        "leg_b_lower": 90
+      },
+      "bob": 0,
+      "note": "rise: knees tuck"
+    },
+    {
+      "f": 5,
+      "rot": {
+        "leg_f_upper": -68,
+        "leg_f_lower": 98
+      },
+      "note": "apex: hold"
+    },
+    {
+      "f": 7,
+      "rot": {
+        "arm_f_upper": -80,
+        "arm_f_lower": -20,
+        "weapon": 130,
+        "arm_b_upper": -60,
+        "leg_f_upper": -15,
+        "leg_f_lower": 15,
+        "leg_b_upper": 10,
+        "leg_b_lower": 20
+      },
+      "bob": 0,
+      "note": "fall: legs reach down, arms up for balance"
+    },
+    {
+      "f": 8,
+      "rot": {
+        "torso": 12,
+        "head": -6,
+        "arm_f_upper": 10,
+        "arm_f_lower": -40,
+        "weapon": 100,
+        "arm_b_upper": 25,
+        "arm_b_lower": -20,
+        "leg_f_upper": -40,
+        "leg_f_lower": 60,
+        "leg_b_upper": -25,
+        "leg_b_lower": 55
+      },
+      "bob": -2,
+      "note": "land: absorb"
+    },
+    {
+      "f": 9,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "arm_f_upper": -20,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40,
+        "leg_f_upper": -10,
+        "leg_f_lower": 5,
+        "leg_b_upper": 10,
+        "leg_b_lower": 5
+      },
+      "bob": 0,
+      "note": "recover"
+    }
+  ]
+}

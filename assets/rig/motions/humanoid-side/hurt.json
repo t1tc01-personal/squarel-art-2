@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "id": "hurt",
+  "template": "humanoid-side",
+  "name": "Hurt",
+  "description": "Hit from the front: snap back, hold, recover.",
+  "loop": false,
+  "fps": 12,
+  "length": 5,
+  "keys": [
+    {
+      "f": 0,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "arm_f_upper": -20,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40,
+        "leg_f_upper": -20,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 10
+      },
+      "bob": 0,
+      "note": "guard"
+    },
+    {
+      "f": 1,
+      "rot": {
+        "torso": -15,
+        "head": 10,
+        "arm_f_upper": 25,
+        "arm_f_lower": -30,
+        "weapon": 85,
+        "arm_b_upper": 35,
+        "arm_b_lower": -20,
+        "leg_f_upper": -25,
+        "leg_f_lower": 15,
+        "leg_b_upper": 25,
+        "leg_b_lower": 5
+      },
+      "bob": 0,
+      "note": "snap back"
+    },
+    {
+      "f": 2,
+      "rot": {
+        "torso": -14,
+        "head": 9
+      },
+      "bob": -1,
+      "note": "hold"
+    },
+    {
+      "f": 4,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "arm_f_upper": -20,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40,
+        "leg_f_upper": -20,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 10
+      },
+      "bob": 0,
+      "note": "recover"
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+{
+  "schema": 1,
+  "id": "attack-slash",
+  "template": "humanoid-side",
+  "name": "Attack: overhead slash",
+  "description": "Overhead chop with the front hand: raise, hold, strike down, recover.",
+  "loop": false,
+  "fps": 12,
+  "length": 10,
+  "keys": [
+    {
+      "f": 0,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "leg_f_upper": -20,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 10,
+        "arm_f_upper": -20,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40
+      },
+      "bob": 0,
+      "note": "guard"
+    },
+    {
+      "f": 1,
+      "rot": {
+        "torso": -4,
+        "head": 2,
+        "leg_f_upper": -20,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 10,
+        "arm_f_upper": -100,
+        "arm_f_lower": -40,
+        "weapon": 140,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40
+      },
+      "bob": 0,
+      "note": "raise the sword in front"
+    },
+    {
+      "f": 2,
+      "rot": {
+        "torso": -12,
+        "head": 4,
+        "leg_f_upper": -15,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 20,
+        "arm_f_upper": -200,
+        "arm_f_lower": -30,
+        "weapon": 132,
+        "arm_b_upper": -20,
+        "arm_b_lower": -50
+      },
+      "bob": 0,
+      "note": "sword over the head"
+    },
+    {
+      "f": 3,
+      "rot": {
+        "torso": -14,
+        "head": 5,
+        "leg_f_upper": -15,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 20,
+        "arm_f_upper": -205,
+        "arm_f_lower": -35,
+        "weapon": 135,
+        "arm_b_upper": -20,
+        "arm_b_lower": -50
+      },
+      "bob": 0,
+      "note": "anticipation hold"
+    },
+    {
+      "f": 4,
+      "rot": {
+        "torso": 4,
+        "head": -2,
+        "leg_f_upper": -15,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 20,
+        "arm_f_upper": -150,
+        "arm_f_lower": -10,
+        "weapon": 180,
+        "arm_b_upper": 20,
+        "arm_b_lower": -50
+      },
+      "bob": 0,
+      "note": "swing"
+    },
+    {
+      "f": 5,
+      "rot": {
+        "torso": 16,
+        "head": -6,
+        "leg_f_upper": -30,
+        "leg_f_lower": 25,
+        "leg_b_upper": 20,
+        "leg_b_lower": 20,
+        "arm_f_upper": -70,
+        "arm_f_lower": 0,
+        "weapon": 180,
+        "arm_b_upper": 50,
+        "arm_b_lower": -20
+      },
+      "bob": -1,
+      "note": "strike: sword down in front"
+    },
+    {
+      "f": 6,
+      "rot": {
+        "torso": 18,
+        "head": -6,
+        "leg_f_upper": -30,
+        "leg_f_lower": 25,
+        "leg_b_upper": 20,
+        "leg_b_lower": 20,
+        "arm_f_upper": -30,
+        "arm_f_lower": 5,
+        "weapon": 157,
+        "arm_b_upper": 55,
+        "arm_b_lower": -20
+      },
+      "bob": -1,
+      "note": "follow-through"
+    },
+    {
+      "f": 8,
+      "rot": {
+        "torso": 8,
+        "head": -3,
+        "leg_f_upper": -22,
+        "leg_f_lower": 12,
+        "leg_b_upper": 20,
+        "leg_b_lower": 20,
+        "arm_f_upper": -35,
+        "arm_f_lower": -30,
+        "weapon": 150,
+        "arm_b_upper": 30,
+        "arm_b_lower": -35
+      },
+      "bob": 0,
+      "note": "recover"
+    },
+    {
+      "f": 9,
+      "rot": {
+        "torso": 0,
+        "head": 0,
+        "leg_f_upper": -20,
+        "leg_f_lower": 10,
+        "leg_b_upper": 20,
+        "leg_b_lower": 20,
+        "arm_f_upper": -20,
+        "arm_f_lower": -60,
+        "weapon": 125,
+        "arm_b_upper": 15,
+        "arm_b_lower": -40
+      },
+      "bob": 0,
+      "note": "guard"
+    }
+  ]
+}
