@@ -109,7 +109,7 @@ export const RigSpecSchema = z
   })
 export type RigSpec = z.infer<typeof RigSpecSchema>
 
-/** Stored on a sprite art's meta. Inner record keys are frame ids. */
+/** Stored on a sprite art's meta. Outer record keys are frame ids: sockets[frameId][socket], rootMotion[frameId]. */
 export interface RigMeta {
   parts: string
   pivot: [number, number]

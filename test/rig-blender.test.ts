@@ -122,7 +122,7 @@ describe.skipIf(!exe)('real Blender', { timeout: 180_000 }, () => {
     seconds = (Date.now() - t0) / 1000
     // biome-ignore lint/suspicious/noConsole: the Blender version and timing belong in the test log
     console.log(`Blender ${real.blender} (${real.engine}): first job ${seconds.toFixed(1)} s`)
-  })
+  }, 180_000)
   afterAll(() => t?.cleanup())
 
   it('rest pose matches the CPU fake pixel for pixel', async () => {

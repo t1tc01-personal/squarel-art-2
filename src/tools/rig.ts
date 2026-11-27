@@ -4,13 +4,23 @@ import { composeFrame } from '../core/doc.ts'
 import { encodePng } from '../core/png.ts'
 import { renderRGBA } from '../core/preview.ts'
 import { buildMannequin } from '../core/rig/mannequin.ts'
+import { resolveMotion } from '../core/rig/motion.ts'
 import { deriveFarSide, type PreparedRig, prepareRig } from '../core/rig/parts.ts'
-import { RIG_SCALE, type RigJobResult, type RigSpec, type RigTemplate } from '../shared/rig.ts'
+import {
+  type Motion,
+  RIG_SCALE,
+  type RigAnimation,
+  type RigJobAction,
+  type RigJobResult,
+  type RigSpec,
+  type RigTemplate,
+} from '../shared/rig.ts'
 import type { PixelDoc } from '../shared/types.ts'
 import { artArg, artSlug, artStore } from './common.ts'
-import { loadTemplate } from './rig-assets.ts'
+import { findMotion, listMotions, listTemplates, loadTemplate } from './rig-assets.ts'
 import {
   formatReport,
+  projectMotionDirs,
   readRigSpec,
   renderAndCommit,
   rigRunner,
@@ -84,20 +94,37 @@ async function sheetPreview(doc: PixelDoc, size: number): Promise<ToolImage[]> {
 }
 
 /** Render every action in rig.blend into the sprites art. Shared by rig_render and rig_animate. */
+async function prepareHead(
+  ctx: ToolContext,
+  slug: string,
+  spec: RigSpec,
+): Promise<{ prepared: PreparedRig; versionId: string }> {
+  const head = await artStore(ctx).readHead(slug)
+  const keep = { offset: spec.offset, canvas: spec.canvas, joints: spec.joints }
+  return { prepared: prepare(head.doc, loadTemplate(spec.template), keep), versionId: head.versionId }
+}
+
+async function requireSpec(ctx: ToolContext, slug: string): Promise<RigSpec> {
+  const spec = await readRigSpec(ctx, slug)
+  if (!spec) throw new ToolError('NOT_FOUND', `no rig for ${slug}: run rig_create`)
+  return spec
+}
+
 export async function renderRig(
   ctx: ToolContext,
   slug: string,
   spec: RigSpec,
-  o: { preview: number; render?: string[] },
+  o: {
+    preview: number
+    setActions?: RigJobAction[]
+    removeActions?: string[]
+    prepared?: { prepared: PreparedRig; versionId: string }
+  },
 ): Promise<{ text: string; images: ToolImage[]; spec: RigSpec }> {
-  const template = loadTemplate(spec.template)
-  const head = await artStore(ctx).readHead(slug)
-  const prepared = prepare(head.doc, template, {
-    offset: spec.offset,
-    canvas: spec.canvas,
-    joints: spec.joints,
-  })
+  const head = o.prepared ?? (await prepareHead(ctx, slug, spec))
+  const { prepared } = head
   const partsChanged = head.versionId !== spec.partsVersion
+  const edits = !!(o.setActions?.length || o.removeActions?.length)
   const result = await runRigJob(
     ctx,
     slug,
@@ -106,9 +133,11 @@ export async function renderRig(
       scale: RIG_SCALE,
       root: prepared.root,
       ...(partsChanged ? { sockets: prepared.sockets } : {}),
-      render: { actions: o.render },
+      ...(o.setActions?.length ? { setActions: o.setActions } : {}),
+      ...(o.removeActions?.length ? { removeActions: o.removeActions } : {}),
+      render: {},
     },
-    { save: partsChanged, prepared: partsChanged ? prepared : undefined },
+    { save: partsChanged || edits, prepared: partsChanged ? prepared : undefined },
   )
   const synced = syncSpec(spec, result, head.versionId)
   await writeRigSpec(ctx, slug, synced)
@@ -220,10 +249,171 @@ export const rigTools: ToolDef<any>[] = [
     input: z.object({ art: artArg, preview: rigPreviewArg }),
     async handler(ctx, i) {
       const slug = await artSlug(ctx, i.art)
-      const spec = await readRigSpec(ctx, slug)
-      if (!spec) throw new ToolError('NOT_FOUND', `no rig for ${slug}: run rig_create`)
+      const spec = await requireSpec(ctx, slug)
       const r = await renderRig(ctx, slug, spec, { preview: i.preview })
       return { text: r.text, images: r.images, data: { art: slug, sprites: spec.sprites } }
+    },
+  }),
+  defineTool({
+    name: 'rig_animate',
+    title: 'Animate the rig',
+    description:
+      'Add motions from the library (rig_motions) to the rig, change their speed/amplitude, or remove animations; then re-render the sprites. Animations edited by hand in Blender are protected unless overwrite is true.',
+    input: z.object({
+      art: artArg,
+      add: z
+        .array(
+          z.object({
+            motion: z.string().describe('Motion id from rig_motions'),
+            name: z
+              .string()
+              .regex(/^[a-z][a-z0-9_-]{0,31}$/)
+              .optional()
+              .describe('Animation name (default: the motion id)'),
+            speed: z.number().positive().optional(),
+            amplitude: z.number().positive().optional(),
+          }),
+        )
+        .optional(),
+      remove: z.array(z.string()).optional().describe('Animation names to delete'),
+      set: z
+        .array(
+          z.object({
+            name: z.string(),
+            speed: z.number().positive().optional(),
+            amplitude: z.number().positive().optional(),
+          }),
+        )
+        .optional()
+        .describe('Change speed/amplitude of existing animations'),
+      overwrite: z.boolean().optional().describe('Allow set to replace an animation edited in Blender'),
+      preview: rigPreviewArg,
+    }),
+    async handler(ctx, i) {
+      if (!i.add?.length && !i.remove?.length && !i.set?.length)
+        throw new ToolError('INVALID', 'nothing to do: give add, remove or set')
+      const slug = await artSlug(ctx, i.art)
+      let spec = await requireSpec(ctx, slug)
+      const head = await prepareHead(ctx, slug, spec)
+      const parts = head.prepared.parts.map((p) => p.id)
+      const extra = projectMotionDirs(ctx, slug)
+      if (i.set?.length) {
+        // Hand edits saved in Blender since the last job only show up in a read-back.
+        const peek = await runRigJob(
+          ctx,
+          slug,
+          { canvas: spec.canvas, scale: RIG_SCALE, root: head.prepared.root },
+          { save: false },
+        )
+        spec = syncSpec(spec, peek, spec.partsVersion)
+        await writeRigSpec(ctx, slug, spec)
+      }
+      const motionOf = (id: string): Motion => {
+        const item = findMotion(spec.template, id, extra)
+        if (!item) throw new ToolError('NOT_FOUND', `motion "${id}" not found (see rig_motions)`)
+        if (item.source === 'library' && !item.motion.reviewed)
+          throw new ToolError('INVALID', `motion ${id} is a draft: review it with pnpm rig:preview ${id}`)
+        return item.motion
+      }
+      const resolve = (m: Motion, a: Pick<RigAnimation, 'name' | 'speed' | 'amplitude'>) => {
+        try {
+          const o = { name: a.name, speed: a.speed, amplitude: a.amplitude, parts }
+          return resolveMotion(m, o, head.prepared.template)
+        } catch (e) {
+          throw new ToolError('INVALID', (e as Error).message)
+        }
+      }
+      for (const name of i.remove ?? [])
+        if (!spec.animations.some((a) => a.name === name))
+          throw new ToolError('NOT_FOUND', `no animation "${name}"`)
+      const animations = spec.animations.filter((a) => !i.remove?.includes(a.name))
+      const setActions: RigJobAction[] = []
+      for (const s of i.set ?? []) {
+        const at = animations.findIndex((a) => a.name === s.name)
+        if (at < 0) throw new ToolError('NOT_FOUND', `no animation "${s.name}"`)
+        const a = animations[at]
+        if (a.edited && !i.overwrite)
+          throw new ToolError(
+            'CONFLICT',
+            `${a.name} was edited in Blender: pass overwrite: true to replace it`,
+          )
+        if (!a.motion)
+          throw new ToolError('INVALID', `${a.name} was made in Blender and has no motion to re-apply`)
+        const next: RigAnimation = {
+          ...a,
+          speed: s.speed ?? a.speed,
+          amplitude: s.amplitude ?? a.amplitude,
+          edited: false,
+          keyHash: undefined,
+        }
+        setActions.push(resolve(motionOf(a.motion), next))
+        animations[at] = next
+      }
+      for (const add of i.add ?? []) {
+        const name = add.name ?? add.motion
+        if (animations.some((a) => a.name === name))
+          throw new ToolError('CONFLICT', `animation "${name}" exists: pick another name or use set`)
+        const next: RigAnimation = {
+          name,
+          motion: add.motion,
+          speed: add.speed ?? 1,
+          amplitude: add.amplitude ?? 1,
+          edited: false,
+        }
+        setActions.push(resolve(motionOf(add.motion), next))
+        animations.push(next)
+      }
+      const r = await renderRig(
+        ctx,
+        slug,
+        { ...spec, animations },
+        { preview: i.preview, setActions, removeActions: i.remove, prepared: head },
+      )
+      return { text: r.text, images: r.images, data: { art: slug, sprites: spec.sprites } }
+    },
+  }),
+  defineTool({
+    name: 'rig_motions',
+    title: 'List rig motions',
+    description:
+      "List reviewed library motions and the art's own motions (rig/motions/*.json) for a rig template.",
+    input: z.object({ template: z.string().optional(), art: artArg }),
+    annotations: { readOnly: true },
+    async handler(ctx, i) {
+      let template = i.template
+      let dirs: string[] = []
+      const slug = i.art ?? ctx.session.activeProject
+      if (slug && ctx.arts && (await ctx.arts.hasProject(slug))) {
+        template ??= (await readRigSpec(ctx, slug))?.template
+        dirs = projectMotionDirs(ctx, slug)
+      }
+      template ??= 'humanoid-side'
+      loadTemplate(template)
+      const items = listMotions(template, dirs).filter((m) => m.source === 'project' || m.motion.reviewed)
+      if (!items.length) return { text: `No motions for ${template} yet.` }
+      const lines = items.map(
+        ({ motion: m }) =>
+          `${m.id}: ${m.description} (${m.length} frames @${m.fps} fps${m.loop ? ', loop' : ''})`,
+      )
+      return { text: lines.join('\n'), data: items.map((m) => ({ id: m.motion.id, source: m.source })) }
+    },
+  }),
+  defineTool({
+    name: 'rig_templates',
+    title: 'List rig templates',
+    description: 'List rig templates and the layer names a parts art needs for each.',
+    input: z.object({}),
+    annotations: { readOnly: true },
+    async handler() {
+      const lines = listTemplates().map((t) => {
+        const required = t.parts.filter((p) => !p.optional && !p.farSideOf).map((p) => p.id)
+        const optional = t.parts.filter((p) => p.optional).map((p) => p.id)
+        const far = t.parts.filter((p) => p.farSideOf).map((p) => p.id)
+        const opt = optional.length ? ` (optional: ${optional.join(', ')})` : ''
+        const gen = far.length ? ` Generated if missing: ${far.join(', ')}.` : ''
+        return `${t.id}: ${t.name}. Layers: ${required.join(', ')}${opt}.${gen}`
+      })
+      return { text: lines.join('\n') }
     },
   }),
 ]

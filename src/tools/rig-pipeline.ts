@@ -323,11 +323,7 @@ function applyFrames(
     return tag
   })
   const sockets: NonNullable<RigMeta['sockets']> = {}
-  for (const f of wanted)
-    for (const [name, p] of Object.entries(f.sockets)) {
-      sockets[name] ??= {}
-      sockets[name][f.id] = p
-    }
+  for (const f of wanted) if (Object.keys(f.sockets).length) sockets[f.id] = f.sockets
   const rootMotion = Object.fromEntries(wanted.filter((f) => f.rootMotion).map((f) => [f.id, f.rootMotion!]))
   doc.meta.rig = {
     parts: spec.parts,

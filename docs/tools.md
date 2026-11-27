@@ -2,7 +2,7 @@
 
 > File này được sinh bởi `pnpm docs:tools` từ schema zod trong `src/tools`. Đừng sửa tay.
 
-Tổng cộng **45 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
+Tổng cộng **48 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
 
 ## `art_list` — List arts
 
@@ -511,6 +511,36 @@ Render every animation in the rig (including ones edited in Blender) into the sp
 |---|---|---|---|
 | `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
 | `preview` | integer |  | Size (px, longest side) of a sprite-sheet preview; 0 = none (default). (mặc định `0`) |
+
+## `rig_animate` — Animate the rig
+
+Add motions from the library (rig_motions) to the rig, change their speed/amplitude, or remove animations; then re-render the sprites. Animations edited by hand in Blender are protected unless overwrite is true.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
+| `add` | object[] |  |  |
+| `remove` | string[] |  | Animation names to delete |
+| `set` | object[] |  | Change speed/amplitude of existing animations |
+| `overwrite` | boolean |  | Allow set to replace an animation edited in Blender |
+| `preview` | integer |  | Size (px, longest side) of a sprite-sheet preview; 0 = none (default). (mặc định `0`) |
+
+## `rig_motions` — List rig motions
+
+List reviewed library motions and the art's own motions (rig/motions/*.json) for a rig template.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `template` | string |  |  |
+| `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
+
+_chỉ đọc_
+
+## `rig_templates` — List rig templates
+
+List rig templates and the layer names a parts art needs for each.
+
+_chỉ đọc_
 
 ## Preset xuất file
 
