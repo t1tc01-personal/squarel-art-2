@@ -113,6 +113,20 @@ describe('createBlenderRunner', () => {
     )
   })
 
+  it('a timeout says so and how to allow more time', async () => {
+    const exec: ExecFn = async () => {
+      throw Object.assign(new Error('Command failed'), {
+        killed: true,
+        signal: 'SIGTERM',
+        stderr: 'Fra:3 render',
+        stdout: '',
+      })
+    }
+    await expect(createBlenderRunner('b', { exec, timeoutMs: 90_000 }).run(JOB, {})).rejects.toThrow(
+      /Blender took longer than 90 s and was stopped\. Set BLENDER_TIMEOUT_S in \.env/,
+    )
+  })
+
   it('a missing result file is a failure', async () => {
     const exec: ExecFn = async () => ({ stdout: 'no result here', stderr: '' })
     await expect(createBlenderRunner('b', { exec }).run(JOB, {})).rejects.toThrow(

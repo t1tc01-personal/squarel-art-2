@@ -17,6 +17,8 @@ export interface Config {
   asepritePath?: string
   /** Blender for rigs; found under Program Files when unset. */
   blenderPath?: string
+  /** Longest a single Blender job may run (BLENDER_TIMEOUT_S, default 120 s). */
+  blenderTimeoutMs: number
 }
 
 let envLoaded = false
@@ -50,6 +52,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     bridgePort: Number(e.BRIDGE_PORT ?? 4321),
     asepritePath: e.ASEPRITE_PATH || undefined,
     blenderPath: e.BLENDER_PATH || undefined,
+    blenderTimeoutMs: 1000 * (Number(e.BLENDER_TIMEOUT_S) > 0 ? Number(e.BLENDER_TIMEOUT_S) : 120),
   }
   return { ...cfg, ...overrides }
 }

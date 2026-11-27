@@ -159,6 +159,8 @@ export interface RenderReport {
   blinkPixels: number
   orphanPixels: number
   droppedTouchUps?: { frames: string[]; version: string }
+  /** Kept frames with hand touch-ups whose rendered pose changed. */
+  offPose?: { frames: string[]; version: string }
   warnings: string[]
 }
 
@@ -180,8 +182,13 @@ export async function renderAndCommit(
 ): Promise<RenderReport | undefined> {
   try {
     const renders = Object.entries(result.renders ?? {}).filter(([, frames]) => frames.length > 0)
-    if (!renders.length) return undefined
     const store = artStore(ctx)
+    // Nothing to render: only an existing sprites art with rendered frames needs clearing.
+    if (!renders.length) {
+      if (!(await store.hasProject(spec.sprites))) return undefined
+      const { doc } = await store.readHead(spec.sprites)
+      if (!doc.frames.some((f) => f.id.startsWith('r-'))) return undefined
+    }
     const report: RenderReport = {
       versionId: '',
       animations: [],
@@ -240,7 +247,7 @@ export async function renderAndCommit(
       })
     }
     let versionId: string
-    let dropped: RenderReport['droppedTouchUps']
+    let changes: FrameChanges = {}
     if (!(await store.hasProject(spec.sprites))) {
       const doc = createDoc({
         width: spec.canvas,
@@ -259,17 +266,16 @@ export async function renderAndCommit(
         throw new ToolError('CONFLICT', `art "${spec.sprites}" could not be created`)
       versionId = info.head
     } else {
-      const names = anims.map((a) => a.name).join(', ')
+      const names = anims.map((a) => a.name).join(', ') || 'no animations'
       const r = await store.withHead(spec.sprites, 'blender', `render: ${names}`, (doc, head) =>
         applyFrames(doc, head, spec, prepared, anims),
       )
       versionId = r.versionId
-      dropped = r.result
+      changes = r.result
     }
     ctx.onCommit?.(spec.sprites, versionId)
     report.versionId = versionId
-    if (dropped) report.droppedTouchUps = dropped
-    return report
+    return { ...report, ...changes }
   } finally {
     rmSync(outDir, { recursive: true, force: true })
   }
@@ -281,7 +287,7 @@ function applyFrames(
   spec: RigSpec,
   prepared: PreparedRig,
   anims: { name: string; frames: SpriteFrame[] }[],
-): RenderReport['droppedTouchUps'] {
+): FrameChanges {
   if (doc.width !== spec.canvas || doc.height !== spec.canvas)
     throw new ToolError(
       'CONFLICT',
@@ -309,12 +315,21 @@ function applyFrames(
   }
   const wanted = anims.flatMap((a) => a.frames)
   const ids = new Set(wanted.map((f) => f.id))
-  const removed = doc.frames.filter((f) => !ids.has(f.id))
-  const touched = removed
-    .filter((f) => doc.layers.some((l) => l !== render && doc.cels[celKey(l.id, f.id)]?.some((v) => v)))
-    .map((f) => f.id)
-  doc.frames = wanted.map((f) => ({ id: f.id, durationMs: f.durationMs }))
-  for (const f of wanted) doc.cels[celKey(render.id, f.id)] = f.indices.map(map)
+  const hasTouchUps = (frameId: string) =>
+    doc.layers.some((l) => l !== render && doc.cels[celKey(l.id, frameId)]?.some((v) => v))
+  const touched = doc.frames.filter((f) => !ids.has(f.id) && hasTouchUps(f.id)).map((f) => f.id)
+  const before = new Map(doc.frames.map((f) => [f.id, doc.cels[celKey(render.id, f.id)]]))
+  const offPose: string[] = []
+  for (const f of wanted) {
+    const cel = f.indices.map(map)
+    const old = before.get(f.id)
+    if (old && hasTouchUps(f.id) && !old.every((v, i) => v === cel[i])) offPose.push(f.id)
+    doc.cels[celKey(render.id, f.id)] = cel
+  }
+  // With no animation left, keep one empty frame (a doc needs one).
+  doc.frames = wanted.length
+    ? wanted.map((f) => ({ id: f.id, durationMs: f.durationMs }))
+    : [{ id: `f-${Math.random().toString(36).slice(2, 10)}`, durationMs: 100 }]
   normalizeCels(doc)
   let at = 0
   doc.meta.tags = anims.map((a) => {
@@ -331,15 +346,26 @@ function applyFrames(
     ...(Object.keys(sockets).length ? { sockets } : {}),
     ...(Object.keys(rootMotion).length ? { rootMotion } : {}),
   }
-  return touched.length ? { frames: touched, version: head } : undefined
+  return {
+    ...(touched.length ? { droppedTouchUps: { frames: touched, version: head } } : {}),
+    ...(offPose.length ? { offPose: { frames: offPose, version: head } } : {}),
+  }
 }
+
+type FrameChanges = Pick<RenderReport, 'droppedTouchUps' | 'offPose'>
 
 export function formatReport(spriteSlug: string, r: RenderReport): string {
   const anims = r.animations.map((a) => `${a.name} ${a.frames} frames (${a.ms} ms)`).join(', ')
   const lines = [
-    `Rendered ${spriteSlug} ${r.versionId}: ${anims}. Outline gaps ${r.outlineGaps}, clipped frames ${r.clippedFrames}, blink ${r.blinkPixels}, orphan ${r.orphanPixels}.`,
+    r.animations.length
+      ? `Rendered ${spriteSlug} ${r.versionId}: ${anims}. Outline gaps ${r.outlineGaps}, clipped frames ${r.clippedFrames}, blink ${r.blinkPixels}, orphan ${r.orphanPixels}.`
+      : `No animations left: cleared the rendered frames of ${spriteSlug} (${r.versionId}).`,
     ...r.warnings.map((w) => `Warning: ${w}`),
   ]
+  if (r.offPose)
+    lines.push(
+      `Touch-ups on ${r.offPose.frames.join(', ')} may no longer match the pose (previous: ${r.offPose.version}).`,
+    )
   if (r.droppedTouchUps)
     lines.push(
       `Touch-ups on removed frames ${r.droppedTouchUps.frames.join(', ')} are in version ${r.droppedTouchUps.version} (restore_version).`,

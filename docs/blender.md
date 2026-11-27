@@ -13,6 +13,8 @@ Bạn không cần mở Blender để dùng. Khi muốn tự chỉnh, mở `rig/
   BLENDER_PATH=D:\Apps\Blender\blender.exe
   ```
 
+- Mỗi job Blender được chạy tối đa 120 giây. Rig lớn hoặc nhiều animation cần lâu hơn thì đặt `BLENDER_TIMEOUT_S=300` trong `.env`.
+- Các tool `rig_*` trên cùng một art chạy lần lượt (có khoá), nên gọi song song không làm mất animation.
 - Không có Blender thì các tool `rig_*` báo `UNAVAILABLE` kèm hướng dẫn. Các tool khác vẫn chạy bình thường.
 
 ## Vẽ phần bộ phận (parts art)

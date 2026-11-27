@@ -313,6 +313,46 @@ describe('rig_animate, rig_motions, rig_templates', () => {
     expect(r.text).toMatch(/^attack: .*\(10 frames @12 fps\)$/m)
   })
 
+  it('serializes parallel calls on one rig: no animation is lost', async () => {
+    const slug = await knight()
+    await Promise.all([
+      call('rig_animate', { art: slug, add: [{ motion: 'run' }] }),
+      call('rig_animate', { art: slug, add: [{ motion: 'attack' }] }),
+    ])
+    expect(
+      readSpec(slug)
+        .animations.map((a) => a.name)
+        .sort(),
+    ).toEqual(['attack', 'run'])
+    expect((await spriteDoc(slug)).meta.tags!.map((t) => t.name).sort()).toEqual(['attack', 'run'])
+  })
+
+  it('removing the last animation clears the rendered frames', async () => {
+    const slug = await knight()
+    await call('rig_animate', { art: slug, add: [{ motion: 'run' }] })
+    await touchUp(`${slug}-sprites`, 'r-run-2')
+    const before = (await ctx.arts!.readHead(`${slug}-sprites`)).versionId
+    const r = await call('rig_animate', { art: slug, remove: ['run'] })
+    expect(r.text).toContain('No animations left')
+    expect(r.text).toContain(
+      `Touch-ups on removed frames r-run-2 are in version ${before} (restore_version).`,
+    )
+    const doc = await spriteDoc(slug)
+    expect(doc.frames).toHaveLength(1)
+    expect(doc.frames[0].id.startsWith('r-')).toBe(false)
+    expect(doc.meta.tags ?? []).toEqual([])
+    expect(doc.meta.rig!.sockets).toBeUndefined()
+  })
+
+  it('warns when touch-ups sit on frames whose pose changed', async () => {
+    const slug = await knight()
+    await call('rig_animate', { art: slug, add: [{ motion: 'run' }] })
+    await touchUp(`${slug}-sprites`, 'r-run-1')
+    const before = (await ctx.arts!.readHead(`${slug}-sprites`)).versionId
+    const r = await call('rig_animate', { art: slug, set: [{ name: 'run', speed: 1.5 }] })
+    expect(r.text).toContain(`Touch-ups on r-run-1 may no longer match the pose (previous: ${before}).`)
+  })
+
   it('needs something to do, and refuses clashing names', async () => {
     const slug = await knight()
     await expectCode(call('rig_animate', { art: slug }), 'INVALID')

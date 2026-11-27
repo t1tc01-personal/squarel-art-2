@@ -93,7 +93,18 @@ export function createBlenderRunner(
           // job.py writes the Python traceback to result.json before exiting 1: prefer it.
           const err = readError(resultPath)
           if (err) throw new Error(err)
-          const x = e as { stderr?: string; stdout?: string; message: string }
+          const x = e as {
+            stderr?: string
+            stdout?: string
+            message: string
+            killed?: boolean
+            name?: string
+          }
+          if (x.name === 'AbortError') throw new Error('Blender job cancelled.')
+          if (x.killed)
+            throw new Error(
+              `Blender took longer than ${Math.round(timeout / 1000)} s and was stopped. Set BLENDER_TIMEOUT_S in .env to allow more time for big rigs or many animations.`,
+            )
           throw new Error(`blender failed: ${tail(`${x.stderr ?? ''}\n${x.stdout ?? ''}`) || x.message}`)
         }
         if (!existsSync(resultPath)) throw new Error(`blender failed: ${tail(out) || 'no result.json'}`)

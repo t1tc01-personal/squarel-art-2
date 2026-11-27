@@ -58,5 +58,5 @@ export async function createToolContext(o: CreateContextOptions = {}): Promise<T
 
 function defaultRigRunner(config: Config): RigRunner | undefined {
   const exe = findBlender(config)
-  return exe ? createBlenderRunner(exe) : undefined
+  return exe ? createBlenderRunner(exe, { timeoutMs: config.blenderTimeoutMs }) : undefined
 }
