@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "humanoid-side",
+  "name": "Humanoid, side view (faces right)",
+  "parts": [
+    { "id": "torso", "parent": null, "joint": "hip", "order": 7 },
+    { "id": "head", "parent": "torso", "joint": "bottom", "order": 8 },
+    { "id": "arm_f_upper", "parent": "torso", "joint": "top", "order": 11 },
+    { "id": "arm_f_lower", "parent": "arm_f_upper", "joint": "top", "order": 10 },
+    { "id": "weapon", "parent": "arm_f_lower", "joint": "parentHand", "order": 9, "optional": true },
+    { "id": "arm_b_upper", "parent": "torso", "joint": "top", "order": 2, "farSideOf": "arm_f_upper" },
+    { "id": "arm_b_lower", "parent": "arm_b_upper", "joint": "top", "order": 1, "farSideOf": "arm_f_lower" },
+    { "id": "leg_f_upper", "parent": null, "joint": "top", "order": 6 },
+    { "id": "leg_f_lower", "parent": "leg_f_upper", "joint": "top", "order": 5 },
+    { "id": "leg_b_upper", "parent": null, "joint": "top", "order": 4, "farSideOf": "leg_f_upper" },
+    { "id": "leg_b_lower", "parent": "leg_b_upper", "joint": "top", "order": 3, "farSideOf": "leg_f_lower" }
+  ],
+  "sockets": { "grip": "arm_f_lower:hand", "tip": "weapon:top" },
+  "mannequin": {
+    "heights": [32, 48, 64],
+    "palette": {
+      "outline": "#1a1c2c",
+      "skin": ["#f2c3a1", "#c98a6b"],
+      "cloth": ["#5a6988", "#3b4a66"],
+      "metal": ["#94b0c2", "#566c86"]
+    },
+    "parts": {
+      "head": { "zone": "skin", "w": 0.3, "h": 0.3 },
+      "torso": { "zone": "cloth", "w": 0.26, "h": 0.34 },
+      "arm_f_upper": { "zone": "cloth", "w": 0.12, "h": 0.22 },
+      "arm_b_upper": { "zone": "cloth", "w": 0.12, "h": 0.22 },
+      "arm_f_lower": { "zone": "skin", "w": 0.12, "h": 0.24 },
+      "arm_b_lower": { "zone": "skin", "w": 0.12, "h": 0.24 },
+      "leg_f_upper": { "zone": "cloth", "w": 0.15, "h": 0.24 },
+      "leg_b_upper": { "zone": "cloth", "w": 0.15, "h": 0.24 },
+      "leg_f_lower": { "zone": "cloth", "w": 0.15, "h": 0.3 },
+      "leg_b_lower": { "zone": "cloth", "w": 0.15, "h": 0.3 }
+    }
+  }
+}

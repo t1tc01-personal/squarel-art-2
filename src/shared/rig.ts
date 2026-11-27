@@ -35,7 +35,7 @@ export const MannequinSchema = z.object({
     cloth: z.tuple([Hex, Hex]),
     metal: z.tuple([Hex, Hex]),
   }),
-  parts: z.record(z.string(), z.object({ zone: Zone, w: Int.positive(), h: Int.positive() })),
+  parts: z.record(z.string(), z.object({ zone: Zone, w: z.number().positive(), h: z.number().positive() })),
 })
 export type Mannequin = z.infer<typeof MannequinSchema>
 
