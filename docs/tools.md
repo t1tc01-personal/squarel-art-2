@@ -2,7 +2,7 @@
 
 > File này được sinh bởi `pnpm docs:tools` từ schema zod trong `src/tools`. Đừng sửa tay.
 
-Tổng cộng **48 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
+Tổng cộng **49 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
 
 ## `art_list` — List arts
 
@@ -536,6 +536,18 @@ List reviewed library motions and the art's own motions (rig/motions/*.json) for
 | `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
 
 _chỉ đọc_
+
+## `rig_motion_write` — Write a rig motion
+
+Write a new motion for this art's rig from the user's request (one the library lacks), or with `example` read a library motion to learn the format. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
+| `example` | string |  | Motion id to read as an example (library or this art) |
+| `prompt` | string |  | The user's request, stored with the motion |
+| `motion` | object |  |  |
+| `overwrite` | boolean |  | Replace a motion made by hand with the same id |
 
 ## `rig_templates` — List rig templates
 

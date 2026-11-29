@@ -108,6 +108,20 @@ Chuyển động chưa có `reviewed` là **bản nháp**: `rig_motions` không 
 
 Chuyển động riêng của một art (`<parts art>/rig/motions/*.json`) luôn dùng được, không cần duyệt.
 
+## Chuyển động mới theo yêu cầu
+
+Khi thư viện không có chuyển động bạn cần (vẫy tay, ngồi xuống, cúi chào…), cứ nói với Claude. Claude soạn chuyển động bằng tool `rig_motion_write`:
+
+1. Claude có thể đọc một chuyển động mẫu (`example`) để học định dạng, rồi viết các khung hình chính.
+2. Tool kiểm tra trước khi lưu:
+   - **Lỗi, không lưu:** khớp vượt giới hạn (gối gập ngược, khuỷu bẻ ngược…), một bộ phận quay quá 180° giữa hai key (kiểu "cối xay gió"), nhún quá 1/4 chiều cao.
+   - **Cảnh báo, vẫn lưu:** chân lún xuống đất, cả hai chân rời đất quá 4 frame (trừ chuyển động nhảy), chân trượt khi có `rootMotion`, vòng lặp giật khi quay về đầu.
+3. Tool trả về ảnh dáng: từng frame vẽ bằng chính các bộ phận của nhân vật, frame có vấn đề viền đỏ. Claude xem ảnh, sửa tối đa 3 vòng.
+4. File nằm ở `<parts art>/rig/motions/<id>.json`, kèm `generated` ghi lại yêu cầu của bạn. Tool không ghi đè chuyển động bạn làm tay (trừ khi bật `overwrite`) và không cho trùng id với thư viện.
+5. Claude cho bạn xem ảnh dáng và hỏi. Bạn đồng ý thì Claude gọi `rig_animate` để Blender dựng sprite thật.
+
+Giới hạn khớp nằm trong template (`limits` trong `assets/rig/templates/<template>/template.json`). Art chưa có rig vẫn soạn được: tool kiểm tra trên hình nộm 64 px, rồi nhắc chạy `rig_create` trước khi `rig_animate`.
+
 ## File nằm ở đâu
 
 | Đường dẫn | Nội dung |

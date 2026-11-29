@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - Blender rig (needs Blender 4.2+): draw a character as one layer per body part, and `rig_create` builds a rig in Blender headlessly; `rig_animate` applies reviewed motions from a library (speed and amplitude adjustable), and `rig_render` renders them into a sprite art with an unbroken 1 px outline. Edits made in Blender to `rig/rig.blend` are read back and protected. Sprite sheet JSON now carries the pivot, per-frame sockets (`grip`, `tip`) and root motion. `rig_motions` and `rig_templates` list what is available. See docs/blender.md.
+- `rig_motion_write`: the AI client writes a brand-new motion from your request (wave, sit down…). It checks joint limits, windmill turns, sinking or sliding feet, then saves to the art's `rig/motions/` with your prompt and returns a pose sheet to review before `rig_animate`.
 
 ### Changed
 
