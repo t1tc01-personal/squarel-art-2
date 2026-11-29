@@ -402,6 +402,9 @@ function spriteSheet(
   return { sheet, json }
 }
 
+/** Rounds away float noise (35.6 × 3 = 106.80000000000001). */
+const px = (v: number) => Math.round(v * 1000) / 1000
+
 /** Rig data for one frame, in sheet pixels: socket points and the root motion to apply after the frame. */
 function rigFrameFields(doc: PixelDoc, frameId: string, scale: number) {
   const rig = doc.meta.rig
@@ -411,11 +414,11 @@ function rigFrameFields(doc: PixelDoc, frameId: string, scale: number) {
     ...(sockets
       ? {
           sockets: Object.fromEntries(
-            Object.entries(sockets).map(([k, [x, y]]) => [k, { x: x * scale, y: y * scale }]),
+            Object.entries(sockets).map(([k, [x, y]]) => [k, { x: px(x * scale), y: px(y * scale) }]),
           ),
         }
       : {}),
-    ...(move ? { rootMotion: { dx: move[0] * scale, dy: move[1] * scale } } : {}),
+    ...(move ? { rootMotion: { dx: px(move[0] * scale), dy: px(move[1] * scale) } } : {}),
   }
 }
 

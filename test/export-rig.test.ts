@@ -47,4 +47,11 @@ describe('sprite sheet JSON with a rig', () => {
     expect(json.frames[1]).not.toHaveProperty('sockets')
     expect(json.frames[1].rootMotion).toEqual({ dx: 5, dy: 0 })
   })
+
+  it('writes scaled positions without float noise', async () => {
+    const d = twoFrames()
+    d.meta.rig = { parts: 'knight', pivot: [36, 51], sockets: { [d.frames[0].id]: { grip: [43.6, 35.6] } } }
+    const json = await sheetJson(d, 3)
+    expect(json.frames[0].sockets.grip).toEqual({ x: 130.8, y: 106.8 })
+  })
 })
