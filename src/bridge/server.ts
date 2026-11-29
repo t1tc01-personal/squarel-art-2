@@ -12,6 +12,7 @@ import { ConflictError } from '../store/store.ts'
 import { ART_DIR, readWorkspace } from '../store/workspace.ts'
 import { NO_PROJECT_TEXT } from '../tools/common.ts'
 import { runTool } from '../tools/registry.ts'
+import { LAST_WRITE_FILE } from '../tools/rig-pipeline.ts'
 import { type EditorHost, type ToolContext, ToolError } from '../tools/types.ts'
 import { SQUAREL_VERSION } from '../version.ts'
 import { asepriteAvailable, CLI_SCRIPTS, launchAseprite, runAsepriteScript } from './aseprite-cli.ts'
@@ -50,7 +51,10 @@ export interface BridgeOptions {
 }
 
 /** Folders inside an art that never carry a version the editor needs. */
-const IGNORED_IN_ART = /^[^/]+\/(versions|proposals|exports|assets|\.lock)(\/|$)/
+const IGNORED_IN_ART =
+  /^[^/]+\/(versions|proposals|exports|assets|\.lock|rig\/(history|renders|motions|\.lock|\.rig\.blend\.tmp))(\/|$)/
+/** Quiet time after Blender saves rig.blend before re-rendering. */
+const RIG_SAVE_DEBOUNCE_MS = 1000
 
 const rootKey = (p: string) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p))
 
@@ -504,7 +508,7 @@ export class BridgeServer implements EditorHost {
       roots.map((r) => r.root),
       {
         ignoreInitial: true,
-        depth: 1,
+        depth: 2, // <art>/rig/rig.blend
         awaitWriteFinish: { stabilityThreshold: 80, pollInterval: 20 },
         ignored: (p) => {
           if (p.endsWith('.tmp')) return true
@@ -535,6 +539,14 @@ export class BridgeServer implements EditorHost {
 
   private onArtFile(path: string) {
     const r = this.rootOf(path)
+    const rig = r?.rel.match(/^([a-z0-9][a-z0-9-]*)\/rig\/rig\.blend$/)
+    if (r && rig) {
+      this.debounce(`${rootKey(r.root)}|${rig[1]}/rig.blend`, RIG_SAVE_DEBOUNCE_MS, async () => {
+        const ws = await readWorkspace(r.home)
+        await this.onRigBlend(artRef(ws.id, rig[1]), rig[1], path)
+      })
+      return
+    }
     const m = r?.rel.match(/^([a-z0-9][a-z0-9-]*)\/(project\.json|work\.aseprite)$/)
     if (!r || !m) return
     const [, art, file] = m
@@ -545,6 +557,28 @@ export class BridgeServer implements EditorHost {
       if (file === 'project.json') await this.notify(ref)
       else await this.onWorkFile(ref, path)
     })
+  }
+
+  /** rig.blend changed: unless Squarel wrote it (its .last-write.json stamp), re-render and tell every client. */
+  private async onRigBlend(ref: string, art: string, path: string) {
+    try {
+      const st = await stat(path)
+      const stampFile = join(path, '..', LAST_WRITE_FILE)
+      if (existsSync(stampFile)) {
+        const s = JSON.parse(readFileSync(stampFile, 'utf8')) as { mtimeMs?: number; size?: number }
+        if (s.mtimeMs === st.mtimeMs && s.size === st.size) return
+      }
+    } catch {
+      return // the blend went away
+    }
+    let msg: ServerMessage
+    try {
+      const r = await runTool('rig_render', { art }, await this.toolContext(ref))
+      msg = { type: 'rig.rendered', ref, ok: true, text: r.text }
+    } catch (e) {
+      msg = { type: 'rig.rendered', ref, ok: false, text: (e as Error).message }
+    }
+    for (const c of this.clients) this.send(c, msg)
   }
 
   private async onWorkFile(ref: string, path: string) {
