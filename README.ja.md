@@ -27,6 +27,50 @@
 - **そのまま使える書き出し。** Aseprite 形式の JSON 付きスプライトシート、GIF、300 DPI の印刷用 PNG、SVG、PDF、アバター、絵文字、WebP ステッカー、ビーズ数やペグボード分割付きの Perler/Hama ビーズパターンに対応しています。
 - **コストを抑えられます。** チャットはお使いの Claude プランで動作します。AI 画像は、既定で Cloudflare Workers AI の無料枠、お手元の GPU、またはオフラインの `mock` を使います。有料の Retro Diffusion は、必ず先に料金を提示し、あなたの承認を待ってから実行し、1 日あたりの上限も守ります。
 
+## 違いを見る
+
+**1. 手足が回転してもアウトラインが途切れない。** Blender の同じポーズを、そのままレンダリングしたもの（左）と Squarel を通したもの（右）。緑はアウトラインが失われた縁のピクセルです。
+
+<img src="docs/images/showcase/outline.png" alt="走る騎士: そのままのレンダーはアウトラインが途切れ、Squarel は途切れない" width="552">
+
+| アウトラインのない縁のピクセル | 走り（8 フレーム） | 攻撃（10 フレーム） |
+|---|---|---|
+| Blender からそのままレンダー | 91 | 112 |
+| Squarel | **0** | **0** |
+
+**2. AI 画像が本物のピクセルアートになる。** Cloudflare Workers AI の FLUX で生成した実際の画像: 1024×1024 px、43,548 色で、本物のピクセルグリッドはありません。左: 64×64 に単純縮小（1,016 色、ぼやけた輪郭）。右: Squarel で 64×64、`max_colors: 32`（29 色、1 ピクセル 1 色）。
+
+<img src="docs/images/showcase/ai-pixel.png" alt="同じ AI の騎士: 単純縮小はぼやけ、Squarel はくっきり" width="820">
+
+`generate_image` の既定は 16 色です。その設定では羽飾りのような細部が消えることがあるので、描き込みの多い題材では `max_colors` を上げてください。
+
+**3. 写真がピクセルアートに。無料で AI も不要。** `photo_to_pixel` を幅 96 px、既定の 16 色で使用。写真（左）が 96×144 の作品（右）になり、塔、霧、赤い実がそのまま見て取れます。画像 API は使わず、費用はかからず、何度実行しても同じ結果になります。
+
+<img src="docs/images/showcase/photo-pixel.png" alt="霧の中の塔を背にした赤い実の写真と、同じ風景の 16 色ピクセルアート" width="792">
+
+同じ設定で山の湖も:
+
+<img src="docs/images/showcase/photo-pixel-lake.png" alt="雪山の下のターコイズ色の湖の写真と、同じ風景の 16 色ピクセルアート" width="792">
+
+同じ設定で背景を残したまま、ほかの写真も:
+
+<img src="docs/images/showcase/photo-pixel-more.png" alt="ピンクの背景の猫、雪の上の猫、りんご、灰色の猫、ブロンズィーノの肖像画と、それぞれの 16 色ピクセル版" width="600">
+
+<sub>雪の上の猫・りんご・灰色の猫・肖像画: Wikimedia Commons の写真（Von.grzanka, CC BY-SA 3.0／robin_24, CC BY 2.0／Theopolisme, CC BY-SA 3.0）、ブロンズィーノの肖像画はパブリックドメイン（クリーブランド美術館）。詳細は [CREDITS.md](docs/images/showcase/CREDITS.md)。</sub>
+
+**4. そのままゲームに使えるアニメーション。** 書き出した攻撃モーションに、プログラマーが必要とするデータを重ねて表示しています。緑は足元のピボット、黄色は手（`grip`）、水色は剣先（`tip`）です。
+
+<img src="docs/images/showcase/sheet.png" alt="ピボット・グリップ・剣先の印が付いた攻撃の 10 フレーム" width="820">
+
+これらはすべて、スプライトシート JSON にフレームごとに入っています。
+
+```json
+"meta": { "pivot": { "x": 36, "y": 51 } },
+"frames": [{ "filename": "knight-sprites 0.png", "sockets": { "grip": { "x": 43.6, "y": 35.6 }, "tip": { "x": 54.2, "y": 25 } } }]
+```
+
+これらの画像は `pnpm showcase` で作り直せます（Blender 4.2 以降が必要）。
+
 ## クイックスタート
 
 ### オプション A: Windows ランチャー（ターミナル不要）
@@ -83,19 +127,28 @@ pnpm aseprite:pack   # squarel.aseprite-extension をビルドします。ダブ
 
 Claude Code がブリッジを `ws://127.0.0.1:4321/bridge` で起動します。Claude Code を開かずに描きたい場合は `pnpm bridge` を実行してください。Aseprite では **File → Squarel → Open art…** を選ぶか、Claude に「Aseprite で開いて」と頼むだけです。Aseprite をお持ちでない場合は、`pnpm aseprite:build` で個人利用向けにソースからビルドできます（Aseprite の EULA により、そのビルドを再配布することは禁止されています）。詳細: [docs/aseprite.md](docs/aseprite.md)
 
-## Squarel と Aseprite MCP サーバーの違い
+## Squarel と他の MCP サーバーの違い
 
-[diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp) や [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp) などのコミュニティ製 MCP サーバーは、**Claude に Aseprite を操作させる**ものです。Squarel は **アイデアから完成ファイルまでの全工程** を担い、Aseprite は手描きするための場所という位置づけです。
+Claude でピクセルアートを作るときは、たいてい次のどちらかの MCP サーバーを使います。
 
-| | Aseprite MCP | Squarel |
-|---|---|---|
-| 画像の作り方 | Claude が座標を指定してピクセルを置く | 本物のピクセルグリッドとパレットにスナップした AI ドラフト。写真 → ピクセルアート |
-| 作品の安全性 | Claude がファイルを直接編集する | 提案のみ。選んだバリエーションが新しいレイヤーになる。完全なバージョン履歴 |
-| 共同編集 | お互いに上書きしやすい | ストローク単位のマージによる双方向ライブ同期 |
-| 書き出し | Aseprite が書き出せるもの | さらに、印刷用 PNG、SVG、PDF、ビーズパターン、ステッカー |
-| Aseprite なしで | 動作しない | Claude Code または CLI だけで動作する |
+- **画像生成 MCP:** 画像 API（DALL·E、Stable Diffusion、Replicate など）をラップし、プロンプトから画像を返します。
+- **Aseprite MCP:** [diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp) や [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp) など。**Claude に Aseprite を操作させる**ものです。
 
-**Squarel が劣る点:** インデックスカラーのみ（256 色以下）、キャンバスは 256×256 以下、グループレイヤー、タイルマップ、タグ、スライス、ブレンドモードは非対応です。Claude に Aseprite を自動操作させたいだけなら、Aseprite MCP のほうがシンプルです。両者を併用することもできます。
+Squarel は **アイデアから完成ファイルまでの全工程** を担い、Aseprite は手描きするための場所という位置づけです。
+
+| | 画像生成 MCP | Aseprite MCP | Squarel |
+|---|---|---|---|
+| 画像の作り方 | ピクセル風に見えるだけの画像。エッジがぼやけ、グリッドからずれ、色が数百色 | Claude が座標を指定してピクセルを置く | 本物のピクセルグリッドとパレットにスナップした AI ドラフト。写真 → ピクセルアート。正確な描画ツール |
+| 小さな修正 | 生成し直して運に任せる | 1 ピクセルずつ | 無料で結果が決まっているツール: 色の置き換え、アウトライン、パレット、減色、反転、切り抜き… |
+| 作品の安全性 | 毎回新しいファイルになる | Claude がファイルを直接編集する | 提案のみ。選んだバリエーションが新しいレイヤーになる。完全なバージョン履歴と元に戻す |
+| アニメーション | フレームを 1 枚ずつ生成するので、フレーム間でキャラクターが変わる | 全フレームを 1 ピクセルずつ描く | AI アニメーションの提案、または Blender リグ: レビュー済みのモーション、途切れない 1 px アウトライン、スプライトシート JSON にピボットとソケット |
+| 共同編集 | できない | 互いに上書きしやすい | Aseprite とのリアルタイム双方向同期。ストローク単位でマージ |
+| コスト | 呼び出しのたびに API 料金がかかる | API 料金なし | 決定的なツールは無料。AI は既定で無料枠を使用。有料画像は必ず先に見積もり、1 日の上限を守る |
+| トークン | 判断するには Claude が画像全体を見る必要がある | 編集のたびに長い座標リスト | 操作ごとに 1 回の呼び出し、短いテキスト応答、プレビューのサイズは指定可能（0 = なし）。レンダー品質は数値で報告 |
+| 書き出し | 画像ファイル 1 つ | Aseprite が書き出せるもの | さらに JSON 付きスプライトシート、印刷用 PNG、SVG、PDF、ビーズ図案、ステッカー |
+| Aseprite なし | 動く | 使えない | Claude Code または CLI だけで使える |
+
+**Squarel の弱点:** インデックスカラーのみ（最大 256 色）、キャンバスは最大 256×256、グループレイヤー・タイルマップ・タグ・スライス・ブレンドモードには非対応です。Blender リグには Blender 4.2 以降が必要で、テンプレートは今のところ 1 つ（横向きの人型）だけです。一枚絵だけなら画像生成 MCP のほうが手軽で、Claude に Aseprite を自動操作させたいだけなら Aseprite MCP のほうがシンプルです。併用することもできます。
 
 ## ドキュメント
 

@@ -28,7 +28,8 @@
     "docs:tools": "node scripts/gen-tools-doc.ts",
     "blender:test": "vitest run test/rig-blender.test.ts",
     "rig:preview": "node scripts/rig-preview.ts",
-    "rig:export-motion": "node scripts/rig-export-motion.ts"
+    "rig:export-motion": "node scripts/rig-export-motion.ts",
+    "showcase": "node scripts/readme-showcase.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

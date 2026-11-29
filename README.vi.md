@@ -27,6 +27,50 @@
 - **Xuất file dùng ngay.** Sprite sheet kèm JSON kiểu Aseprite, GIF, PNG in 300 DPI, SVG, PDF, avatar, emoji, sticker WebP, và mẫu hạt Perler/Hama có đếm số hạt và chia theo bảng ghim.
 - **Chi phí trong tầm kiểm soát.** Chat nằm trong gói Claude của bạn. Ảnh AI mặc định dùng Cloudflare Workers AI free tier, GPU của máy bạn, hoặc `mock` chạy offline. Retro Diffusion (trả phí) luôn báo giá trước, chờ bạn đồng ý và tuân theo trần chi phí mỗi ngày.
 
+## Thấy rõ khác biệt
+
+**1. Viền không đứt khi tay chân xoay.** Cùng một tư thế trong Blender: bên trái render thẳng, bên phải qua Squarel. Màu xanh lá đánh dấu pixel ở mép hình bị mất viền.
+
+<img src="docs/images/showcase/outline.png" alt="Hiệp sĩ đang chạy: render thẳng bị đứt viền, Squarel thì không" width="552">
+
+| Pixel mép hình bị mất viền | Chạy (8 frame) | Chém (10 frame) |
+|---|---|---|
+| Render thẳng từ Blender | 91 | 112 |
+| Squarel | **0** | **0** |
+
+**2. Ảnh AI thành pixel art thật.** Một ảnh FLUX thật từ Cloudflare Workers AI: 1024×1024 px, 43 548 màu, không có lưới pixel thật. Bên trái: thu nhỏ thẳng xuống 64×64 (1 016 màu, mép mờ). Bên phải: Squarel ở 64×64 với `max_colors: 32` (29 màu, mỗi pixel một màu rõ ràng).
+
+<img src="docs/images/showcase/ai-pixel.png" alt="Cùng một hiệp sĩ AI: thu nhỏ thẳng thì mờ, qua Squarel thì sắc nét" width="820">
+
+`generate_image` mặc định dùng 16 màu; ở mức đó các chi tiết mảnh như chùm lông có thể mất, nên hãy tăng `max_colors` với hình nhiều chi tiết.
+
+**3. Ảnh chụp thành pixel art, miễn phí và không cần AI.** `photo_to_pixel` với chiều rộng 96 px và 16 màu mặc định. Ảnh chụp (trái) thành một bức 96×144 (phải) vẫn nhận ra tháp chuông, màn sương và chùm quả đỏ. Không gọi API ảnh, không tốn tiền, chạy lại bao nhiêu lần cũng ra cùng một kết quả.
+
+<img src="docs/images/showcase/photo-pixel.png" alt="Ảnh chụp chùm quả đỏ trước ngọn tháp trong sương, và cùng cảnh đó thành pixel art 16 màu" width="792">
+
+Một hồ nước trên núi với cùng thiết lập:
+
+<img src="docs/images/showcase/photo-pixel-lake.png" alt="Ảnh chụp hồ nước xanh ngọc dưới dãy núi tuyết, và cùng cảnh đó thành pixel art 16 màu" width="792">
+
+Thêm vài ảnh với cùng thiết lập, giữ nguyên nền:
+
+<img src="docs/images/showcase/photo-pixel-more.png" alt="Mèo trên nền hồng, mèo trên tuyết, quả táo, mèo xám và chân dung của Bronzino, mỗi ảnh bên cạnh bản pixel 16 màu" width="600">
+
+<sub>Mèo trên tuyết, quả táo, mèo xám và tranh chân dung: ảnh trên Wikimedia Commons của Von.grzanka (CC BY-SA 3.0), robin_24 (CC BY 2.0) và Theopolisme (CC BY-SA 3.0); tranh của Bronzino thuộc phạm vi công cộng (Cleveland Museum of Art); chi tiết trong [CREDITS.md](docs/images/showcase/CREDITS.md).</sub>
+
+**4. Hoạt hình sẵn sàng đưa vào game.** Đòn chém đúng như khi xuất ra, vẽ thêm dữ liệu lập trình viên cần: xanh lá là điểm neo ở chân, vàng là bàn tay (`grip`), xanh dương là mũi kiếm (`tip`).
+
+<img src="docs/images/showcase/sheet.png" alt="Mười frame đòn chém với điểm neo, tay cầm và mũi kiếm" width="820">
+
+Tất cả nằm trong JSON của sprite sheet, theo từng frame:
+
+```json
+"meta": { "pivot": { "x": 36, "y": 51 } },
+"frames": [{ "filename": "knight-sprites 0.png", "sockets": { "grip": { "x": 43.6, "y": 35.6 }, "tip": { "x": 54.2, "y": 25 } } }]
+```
+
+Tạo lại các ảnh này bằng `pnpm showcase` (cần Blender 4.2 trở lên).
+
 ## Bắt đầu nhanh
 
 ### Cách A: launcher cho Windows (không cần terminal)
@@ -83,19 +127,28 @@ pnpm aseprite:pack   # tạo squarel.aseprite-extension; nhấp đúp file này 
 
 Claude Code sẽ khởi động bridge ở `ws://127.0.0.1:4321/bridge`. Muốn vẽ mà không mở Claude Code, hãy chạy `pnpm bridge`. Trong Aseprite, dùng **File → Squarel → Open art…**, hoặc chỉ cần bảo Claude "mở trong Aseprite". Chưa có Aseprite? `pnpm aseprite:build` sẽ build nó từ source để dùng cá nhân (EULA của Aseprite cấm phân phối lại bản build đó). Chi tiết: [docs/aseprite.md](docs/aseprite.md).
 
-## Squarel và các MCP server Aseprite
+## Squarel và các MCP server khác
 
-Các MCP server cộng đồng như [diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp) và [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp) cho phép **Claude điều khiển Aseprite**. Squarel lo **toàn bộ quy trình từ ý tưởng đến file hoàn chỉnh**, còn Aseprite là nơi bạn vẽ tay.
+Khi làm pixel art với Claude, người ta thường dùng một trong hai loại MCP server:
 
-| | MCP Aseprite | Squarel |
-|---|---|---|
-| Tạo hình | Claude đặt từng pixel theo toạ độ | AI tạo bản nháp rồi ép về lưới pixel thật và đúng palette; ảnh chụp → pixel art |
-| An toàn cho tác phẩm | Claude sửa thẳng vào file | Chỉ có đề xuất; biến thể được chọn mới thành layer mới; có đầy đủ lịch sử version |
-| Cùng chỉnh sửa | Dễ ghi đè lẫn nhau | Đồng bộ trực tiếp hai chiều, gộp ở mức từng nét vẽ |
-| Xuất file | Những gì Aseprite xuất được | Thêm PNG in, SVG, PDF, mẫu hạt, sticker |
-| Khi không có Aseprite | Không chạy được | Vẫn chạy với Claude Code hoặc CLI |
+- **MCP tạo ảnh:** bọc một API tạo ảnh (DALL·E, Stable Diffusion, Replicate…) và trả về một bức ảnh theo prompt.
+- **MCP Aseprite:** như [diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp) và [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp), cho phép **Claude điều khiển Aseprite**.
 
-**Squarel kém hơn ở đâu:** chỉ có màu indexed (≤ 256 màu), canvas ≤ 256×256, không có layer nhóm, tilemap, tag, slice hay blend mode. Nếu bạn chỉ cần Claude tự động hoá Aseprite, MCP Aseprite đơn giản hơn. Có thể dùng cả hai cùng lúc.
+Squarel lo **toàn bộ quy trình từ ý tưởng đến file hoàn chỉnh**, còn Aseprite là nơi bạn vẽ tay.
+
+| | MCP tạo ảnh | MCP Aseprite | Squarel |
+|---|---|---|---|
+| Tạo hình | Ảnh chỉ trông giống pixel: mép mờ, pixel lệch lưới, hàng trăm màu | Claude đặt từng pixel theo toạ độ | AI tạo bản nháp rồi ép về lưới pixel thật và đúng palette; ảnh chụp → pixel art; công cụ vẽ chính xác |
+| Sửa nhỏ | Tạo lại và cầu may | Sửa từng pixel | Công cụ miễn phí, kết quả cố định: đổi màu, viền, palette, giảm màu, lật, cắt… |
+| An toàn cho tác phẩm | Mỗi lần ra một file mới | Claude sửa thẳng vào file | Chỉ có đề xuất; biến thể được chọn mới thành layer mới; có đầy đủ lịch sử version và undo |
+| Hoạt hình | Mỗi frame tạo riêng nên nhân vật thay đổi giữa các frame | Vẽ từng frame bằng từng pixel | Đề xuất hoạt hình bằng AI, hoặc rig Blender: chuyển động đã duyệt, viền 1 px không đứt, điểm neo và socket trong JSON sprite sheet |
+| Cùng chỉnh sửa | Không có | Dễ ghi đè lên nhau | Đồng bộ hai chiều trực tiếp với Aseprite, gộp theo từng nét vẽ |
+| Chi phí | Mỗi lần gọi đều tính tiền API | Không tốn phí API | Công cụ cố định miễn phí; AI mặc định dùng gói miễn phí; ảnh trả phí luôn báo giá trước và tôn trọng trần chi phí mỗi ngày |
+| Token | Claude phải xem cả bức ảnh mới đánh giá được | Mỗi lần sửa là một danh sách toạ độ dài | Mỗi thao tác một lệnh, phản hồi chữ ngắn, ảnh xem trước theo kích thước bạn chọn (0 = không có); khi render, chất lượng được báo bằng con số |
+| Xuất file | Một file ảnh | Những gì Aseprite xuất được | Thêm sprite sheet kèm JSON, PNG in ấn, SVG, PDF, mẫu hạt, sticker |
+| Không có Aseprite | Vẫn chạy | Không dùng được | Chạy được chỉ với Claude Code hoặc CLI |
+
+**Điểm Squarel còn yếu:** chỉ dùng màu theo chỉ mục (tối đa 256 màu), canvas tối đa 256×256, không có group layer, tilemap, tag, slice hay blend mode. Rig Blender cần Blender 4.2 trở lên và hiện mới có một template (người nhìn ngang). Nếu chỉ cần một bức minh hoạ, MCP tạo ảnh đơn giản hơn; nếu chỉ cần Claude tự động hoá Aseprite, MCP Aseprite đơn giản hơn. Có thể dùng song song.
 
 ## Tài liệu
 

@@ -27,6 +27,50 @@
 - **바로 쓸 수 있는 내보내기.** Aseprite 스타일 JSON이 포함된 스프라이트 시트, GIF, 300 DPI 인쇄용 PNG, SVG, PDF, 아바타, 이모지, WebP 스티커, 비즈 개수와 페그보드 분할이 포함된 Perler/Hama 비즈 패턴을 지원합니다.
 - **비용을 통제할 수 있습니다.** 채팅은 사용 중인 Claude 요금제로 동작합니다. AI 이미지는 기본적으로 Cloudflare Workers AI 무료 티어, 내 GPU, 또는 오프라인 `mock`을 사용합니다. 유료인 Retro Diffusion은 항상 가격을 먼저 안내하고, 승인을 기다리며, 일일 한도를 지킵니다.
 
+## 차이를 직접 보기
+
+**1. 팔다리가 회전해도 외곽선이 끊기지 않습니다.** Blender의 같은 포즈를 그대로 렌더링한 것(왼쪽)과 Squarel을 거친 것(오른쪽)입니다. 초록색은 외곽선이 사라진 가장자리 픽셀입니다.
+
+<img src="docs/images/showcase/outline.png" alt="달리는 기사: 그대로 렌더링하면 외곽선이 끊기고, Squarel은 끊기지 않음" width="552">
+
+| 외곽선이 없는 가장자리 픽셀 | 달리기(8프레임) | 공격(10프레임) |
+|---|---|---|
+| Blender에서 그대로 렌더링 | 91 | 112 |
+| Squarel | **0** | **0** |
+
+**2. AI 이미지가 진짜 픽셀 아트가 됩니다.** Cloudflare Workers AI의 FLUX로 만든 실제 이미지: 1024×1024 px, 43,548색이며 실제 픽셀 그리드가 없습니다. 왼쪽: 64×64로 단순 축소(1,016색, 흐린 가장자리). 오른쪽: Squarel로 64×64, `max_colors: 32`(29색, 픽셀마다 선명한 한 색).
+
+<img src="docs/images/showcase/ai-pixel.png" alt="같은 AI 기사: 단순 축소는 흐리고, Squarel은 선명함" width="820">
+
+`generate_image`의 기본값은 16색입니다. 이 설정에서는 깃털 장식 같은 가는 디테일이 사라질 수 있으니, 디테일이 많은 대상은 `max_colors`를 높이세요.
+
+**3. 사진이 픽셀 아트로. 무료이며 AI도 필요 없습니다.** `photo_to_pixel`을 너비 96 px, 기본값 16색으로 사용했습니다. 사진(왼쪽)이 96×144 작품(오른쪽)이 되며, 탑과 안개, 빨간 열매를 그대로 알아볼 수 있습니다. 이미지 API를 쓰지 않아 비용이 없고, 몇 번을 실행해도 결과가 같습니다.
+
+<img src="docs/images/showcase/photo-pixel.png" alt="안개 속 탑 앞의 빨간 열매 사진과, 같은 장면의 16색 픽셀 아트" width="792">
+
+같은 설정으로 만든 산속 호수:
+
+<img src="docs/images/showcase/photo-pixel-lake.png" alt="눈 덮인 산 아래 청록색 호수 사진과, 같은 장면의 16색 픽셀 아트" width="792">
+
+같은 설정으로 배경을 유지한 다른 사진들:
+
+<img src="docs/images/showcase/photo-pixel-more.png" alt="분홍 배경의 고양이, 눈 위의 고양이, 사과, 회색 고양이, 브론치노의 초상화와 각각의 16색 픽셀 버전" width="600">
+
+<sub>눈 위의 고양이, 사과, 회색 고양이, 초상화: Wikimedia Commons 사진(Von.grzanka, CC BY-SA 3.0 / robin_24, CC BY 2.0 / Theopolisme, CC BY-SA 3.0), 브론치노의 초상화는 퍼블릭 도메인(클리블랜드 미술관). 자세한 내용은 [CREDITS.md](docs/images/showcase/CREDITS.md).</sub>
+
+**4. 바로 게임에 넣을 수 있는 애니메이션.** 내보낸 공격 모션 위에 프로그래머에게 필요한 데이터를 표시했습니다. 초록색은 발밑의 피벗, 노란색은 손(`grip`), 하늘색은 칼끝(`tip`)입니다.
+
+<img src="docs/images/showcase/sheet.png" alt="피벗, 손, 칼끝 표시가 있는 공격 10프레임" width="820">
+
+이 모든 정보가 스프라이트 시트 JSON에 프레임별로 들어 있습니다.
+
+```json
+"meta": { "pivot": { "x": 36, "y": 51 } },
+"frames": [{ "filename": "knight-sprites 0.png", "sockets": { "grip": { "x": 43.6, "y": 35.6 }, "tip": { "x": 54.2, "y": 25 } } }]
+```
+
+이 이미지들은 `pnpm showcase`로 다시 만들 수 있습니다(Blender 4.2 이상 필요).
+
 ## 빠른 시작
 
 ### 옵션 A: Windows 런처 (터미널 불필요)
@@ -83,19 +127,28 @@ pnpm aseprite:pack   # squarel.aseprite-extension을 빌드합니다. 더블클�
 
 Claude Code가 `ws://127.0.0.1:4321/bridge`에서 브리지를 시작합니다. Claude Code 없이 그리려면 `pnpm bridge`를 실행하세요. Aseprite에서 **File → Squarel → Open art…**를 사용하거나, Claude에게 "Aseprite에서 열어 줘"라고 부탁하면 됩니다. Aseprite가 없다면 `pnpm aseprite:build`로 소스에서 개인용으로 빌드할 수 있습니다(Aseprite EULA는 해당 빌드의 재배포를 금지합니다). 자세한 내용: [docs/aseprite.md](docs/aseprite.md).
 
-## Squarel과 Aseprite MCP 서버 비교
+## Squarel과 다른 MCP 서버 비교
 
-[diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp), [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp) 같은 커뮤니티 MCP 서버는 **Claude가 Aseprite를 조작**하게 해 줍니다. Squarel은 **아이디어에서 완성 파일까지의 전체 과정**을 담당하며, Aseprite는 손으로 그리는 도구로 사용합니다.
+Claude로 픽셀 아트를 만들 때는 보통 다음 두 종류의 MCP 서버 중 하나를 사용합니다.
 
-| | Aseprite MCP | Squarel |
-|---|---|---|
-| 이미지 제작 | Claude가 좌표로 픽셀을 배치 | 실제 픽셀 그리드와 팔레트에 맞춘 AI 초안, 사진 → 픽셀 아트 |
-| 작업물 안전성 | Claude가 파일을 직접 편집 | 제안만 생성, 선택한 변형은 새 레이어로, 전체 버전 기록 |
-| 함께 편집 | 서로 덮어쓰기 쉬움 | 획 단위 병합을 지원하는 양방향 실시간 동기화 |
-| 내보내기 | Aseprite가 내보내는 형식 | 추가로 인쇄용 PNG, SVG, PDF, 비즈 패턴, 스티커 |
-| Aseprite 없이 | 동작하지 않음 | Claude Code 또는 CLI만으로 동작 |
+- **이미지 생성 MCP:** 이미지 API(DALL·E, Stable Diffusion, Replicate 등)를 감싸 프롬프트에 맞는 이미지를 돌려줍니다.
+- **Aseprite MCP:** [diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp), [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp) 등. **Claude가 Aseprite를 조작**하게 해 줍니다.
 
-**Squarel의 약점:** 인덱스 컬러만 지원(≤ 256색), 캔버스 ≤ 256×256, 그룹 레이어·타일맵·태그·슬라이스·블렌드 모드 미지원. Claude로 Aseprite를 자동화하는 것만 필요하다면 Aseprite MCP가 더 간단합니다. 둘을 함께 사용할 수도 있습니다.
+Squarel은 **아이디어에서 완성 파일까지의 전체 과정**을 담당하며, Aseprite는 손으로 그리는 도구로 사용합니다.
+
+| | 이미지 생성 MCP | Aseprite MCP | Squarel |
+|---|---|---|---|
+| 이미지 제작 | 픽셀처럼 보이기만 하는 이미지: 흐린 가장자리, 그리드에서 벗어난 픽셀, 수백 가지 색 | Claude가 좌표로 픽셀을 배치 | 실제 픽셀 그리드와 팔레트에 맞춘 AI 초안, 사진 → 픽셀 아트, 정확한 그리기 도구 |
+| 작은 수정 | 다시 생성하고 운에 맡김 | 픽셀 하나씩 | 무료이며 결과가 일정한 도구: 색 바꾸기, 외곽선, 팔레트, 색 줄이기, 뒤집기, 자르기… |
+| 작업물 안전성 | 결과마다 새 파일 | Claude가 파일을 직접 편집 | 제안만 생성, 선택한 변형은 새 레이어로, 전체 버전 기록과 실행 취소 |
+| 애니메이션 | 프레임을 하나씩 생성해서 프레임마다 캐릭터가 달라짐 | 모든 프레임을 픽셀 하나씩 그림 | AI 애니메이션 제안 또는 Blender 리그: 검토를 마친 모션, 끊기지 않는 1 px 외곽선, 스프라이트 시트 JSON에 피벗과 소켓 |
+| 함께 편집 | 불가능 | 서로 덮어쓰기 쉬움 | Aseprite와 실시간 양방향 동기화, 획 단위 병합 |
+| 비용 | 호출할 때마다 API 요금 | API 요금 없음 | 결정적 도구는 무료, AI는 기본적으로 무료 플랜 사용, 유료 이미지는 항상 먼저 가격을 알리고 하루 한도를 지킴 |
+| 토큰 | 판단하려면 Claude가 이미지 전체를 봐야 함 | 수정할 때마다 긴 좌표 목록 | 작업당 호출 한 번, 짧은 텍스트 응답, 미리보기 크기 선택 가능(0 = 없음), 렌더 품질은 숫자로 보고 |
+| 내보내기 | 이미지 파일 하나 | Aseprite가 내보내는 형식 | 여기에 JSON 포함 스프라이트 시트, 인쇄용 PNG, SVG, PDF, 비즈 도안, 스티커 추가 |
+| Aseprite 없이 | 동작함 | 사용 불가 | Claude Code 또는 CLI만으로 사용 가능 |
+
+**Squarel의 약점:** 인덱스 색상만 지원(최대 256색), 캔버스 최대 256×256, 그룹 레이어·타일맵·태그·슬라이스·블렌드 모드 미지원. Blender 리그는 Blender 4.2 이상이 필요하며 아직 템플릿이 하나(옆모습 인간형)뿐입니다. 일러스트 한 장이면 이미지 생성 MCP가 더 간단하고, Claude로 Aseprite를 자동화하기만 하면 된다면 Aseprite MCP가 더 간단합니다. 함께 사용할 수도 있습니다.
 
 ## 문서
 

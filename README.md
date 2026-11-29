@@ -27,6 +27,50 @@
 - **Production-ready exports.** Sprite sheets with Aseprite-style JSON, GIF, 300 DPI print PNG, SVG, PDF, avatars, emoji, WebP stickers, and Perler/Hama bead patterns with bead counts and pegboard splits.
 - **Cost under control.** Chat runs on your Claude plan. AI images default to the Cloudflare Workers AI free tier, your own GPU, or an offline `mock`. Paid Retro Diffusion always quotes a price first, waits for your approval and respects a daily cap.
 
+## See the difference
+
+**1. The outline stays unbroken while limbs rotate.** The same Blender pose, rendered straight (left) and through Squarel (right). Green marks edge pixels that lost their outline.
+
+<img src="docs/images/showcase/outline.png" alt="Knight running: rendered straight has gaps in the outline, Squarel has none" width="552">
+
+| Edge pixels without an outline | Run (8 frames) | Attack (10 frames) |
+|---|---|---|
+| Rendered straight from Blender | 91 | 112 |
+| Squarel | **0** | **0** |
+
+**2. AI images become real pixel art.** A real FLUX image from Cloudflare Workers AI: 1024×1024 px, 43,548 colors, and no actual pixel grid. Left: simply resized to 64×64 (1,016 colors, blurry edges). Right: Squarel at 64×64 with `max_colors: 32` (29 colors, one clean color per pixel).
+
+<img src="docs/images/showcase/ai-pixel.png" alt="The same AI knight: resized down is blurry, Squarel is crisp" width="820">
+
+`generate_image` defaults to 16 colors; at that setting thin details such as the plume can drop out, so raise `max_colors` for busy subjects.
+
+**3. Photos become pixel art, free and without AI.** `photo_to_pixel` at 96 px wide with its default 16 colors. The photo (left) becomes a 96×144 piece (right) that still reads as the tower, the mist and the red berries. No image API, no cost, the same result every time.
+
+<img src="docs/images/showcase/photo-pixel.png" alt="A photo of red berries in front of a misty tower, and the same scene as 16-color pixel art" width="792">
+
+A mountain lake with the same settings:
+
+<img src="docs/images/showcase/photo-pixel-lake.png" alt="A photo of a turquoise mountain lake under snowy peaks, and the same scene as 16-color pixel art" width="792">
+
+More photos with the same settings, background kept:
+
+<img src="docs/images/showcase/photo-pixel-more.png" alt="A cat on a pink backdrop, a cat on snow, an apple, a grey cat and a Bronzino portrait, each next to its 16-color pixel version" width="600">
+
+<sub>Cat on snow, apple, grey cat and portrait: Wikimedia Commons photos by Von.grzanka (CC BY-SA 3.0), robin_24 (CC BY 2.0) and Theopolisme (CC BY-SA 3.0); Bronzino portrait, public domain (Cleveland Museum of Art); details in [CREDITS.md](docs/images/showcase/CREDITS.md).</sub>
+
+**4. Animation that is ready for the game.** The attack as exported, with the data a programmer needs drawn on top: green is the pivot at the feet, yellow the hand (`grip`), cyan the sword tip (`tip`).
+
+<img src="docs/images/showcase/sheet.png" alt="Ten attack frames with pivot, grip and tip markers" width="820">
+
+All of it is in the sprite sheet JSON, per frame:
+
+```json
+"meta": { "pivot": { "x": 36, "y": 51 } },
+"frames": [{ "filename": "knight-sprites 0.png", "sockets": { "grip": { "x": 43.6, "y": 35.6 }, "tip": { "x": 54.2, "y": 25 } } }]
+```
+
+Rebuild these images with `pnpm showcase` (needs Blender 4.2+).
+
 ## Quick start
 
 ### Option A: the Windows launcher (no terminal needed)
@@ -83,19 +127,28 @@ pnpm aseprite:pack   # builds squarel.aseprite-extension; double-click it to ins
 
 Claude Code starts the bridge at `ws://127.0.0.1:4321/bridge`. To draw without Claude Code open, run `pnpm bridge`. In Aseprite, use **File → Squarel → Open art…**, or just ask Claude to "open it in Aseprite". Don't own Aseprite? `pnpm aseprite:build` builds it from source for personal use (the Aseprite EULA forbids redistributing that build). Details: [docs/aseprite.md](docs/aseprite.md).
 
-## Squarel vs. Aseprite MCP servers
+## Squarel vs. other MCP servers
 
-Community MCP servers such as [diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp) and [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp) let **Claude drive Aseprite**. Squarel owns **the whole path from idea to finished file**, and Aseprite is where you draw by hand.
+Most pixel-art setups for Claude use one of two kinds of MCP server:
 
-| | Aseprite MCP | Squarel |
-|---|---|---|
-| Making images | Claude places pixels by coordinate | AI drafts snapped to a real pixel grid and palette; photo → pixel art |
-| Safety of your work | Claude edits the file directly | Proposals only; picked variants become new layers; full version history |
-| Editing together | Easy to overwrite each other | Live two-way sync with stroke-level merging |
-| Exports | What Aseprite exports | Plus print PNG, SVG, PDF, bead patterns, stickers |
-| Without Aseprite | Doesn't work | Works with Claude Code or the CLI alone |
+- **Image-generation MCPs** wrap an image API (DALL·E, Stable Diffusion, Replicate and the like) and return a picture for a prompt.
+- **Aseprite MCPs** such as [diivi/aseprite-mcp](https://github.com/diivi/aseprite-mcp) and [willibrandon/pixel-mcp](https://pkg.go.dev/github.com/willibrandon/pixel-mcp) let **Claude drive Aseprite**.
 
-**Where Squarel is weaker:** indexed color only (≤ 256 colors), canvas ≤ 256×256, no group layers, tilemaps, tags, slices or blend modes. If you only need Claude to automate Aseprite, an Aseprite MCP is simpler. The two can be used side by side.
+Squarel owns **the whole path from idea to finished file**, and Aseprite is where you draw by hand.
+
+| | Image-generation MCP | Aseprite MCP | Squarel |
+|---|---|---|---|
+| Making images | A picture that only looks pixelated: soft edges, off-grid pixels, hundreds of colors | Claude places pixels by coordinate | AI drafts snapped to a real pixel grid and palette; photo → pixel art; exact drawing tools |
+| Small edits | Generate again and hope | Pixel by pixel | Free, deterministic tools: recolor, outline, palette, color reduction, flip, crop… |
+| Safety of your work | Each result is a new file | Claude edits the file directly | Proposals only; picked variants become new layers; full version history and undo |
+| Animation | Frames generated one by one, so the character drifts between frames | Every frame drawn pixel by pixel | AI animation proposals, or a Blender rig: reviewed motions, an unbroken 1 px outline, pivot and sockets in the sprite sheet JSON |
+| Editing together | Not possible | Easy to overwrite each other | Live two-way sync with Aseprite, merged stroke by stroke |
+| Cost | Every call is billed by the API | No API fees | Deterministic tools are free; AI defaults to a free tier; paid images quote a price first and respect a daily cap |
+| Tokens | Claude has to look at each full image to judge it | Long coordinate lists for every edit | One call per operation, short text replies, a preview size you choose (0 = none); renders report quality as numbers |
+| Exports | One image file | What Aseprite exports | Plus sprite sheets with JSON, print PNG, SVG, PDF, bead patterns, stickers |
+| Without Aseprite | Works | Doesn't work | Works with Claude Code or the CLI alone |
+
+**Where Squarel is weaker:** indexed color only (≤ 256 colors), canvas ≤ 256×256, no group layers, tilemaps, tags, slices or blend modes. The Blender rig needs Blender 4.2+ and has one template so far (a side-view humanoid). For a one-off illustration, an image-generation MCP is simpler; if you only need Claude to automate Aseprite, an Aseprite MCP is simpler. They can be used side by side.
 
 ## Documentation
 
