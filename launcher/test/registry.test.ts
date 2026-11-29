@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { IntegrationManifest } from '@squarel/integration-schema'
 import { describe, expect, it } from 'vitest'
 import { createDeps } from '../src/main/deps'
 import { parseEnv } from '../src/main/env-store'
@@ -495,5 +496,64 @@ describe('launcher and Squarel update rows', () => {
     })
     expect(ready.ln).toMatchObject({ latest: '0.4.1', levelLabel: 'Đã tải bản mới' })
     expect(ready.ln?.actions.map((a) => a.id)).toEqual(['install'])
+  })
+})
+
+describe('version folders and the Blender manifest', () => {
+  const tool = (detect: string) =>
+    `{ "schema": 1, "id": "tool", "name": "T", "description": "d", "icon": "icon.png", "accent": "#112233", "platforms": ["win32"], "detect": ${detect}, "install": [], "launch": [{ "id": "open", "label": "Mở", "default": true, "run": ["{exe}"] }], "checks": [] }`
+  async function registryWith(detect: string, files: Record<string, string>) {
+    const d = createDeps('fake', {
+      files: { '/sq/integrations/tool/integration.json': tool(detect), ...files },
+      env: { ProgramFiles: 'C:/Program Files' },
+    })
+    const spy: string[] = []
+    const realRun = d.run
+    d.run = async (spec) => {
+      spy.push(spec.argv.join(' '))
+      return realRun(spec)
+    }
+    const reg = await loadRegistry({ squarelDir: '/sq', userIntegrationsDir: '/u', platform: 'win32' }, d)
+    return { d, reg, spy }
+  }
+
+  it('a * in a folder name picks the newest version folder', async () => {
+    const base = 'C:/Program Files/Blender Foundation'
+    const { d, reg } = await registryWith(
+      '{"candidates": ["%ProgramFiles%/Blender Foundation/Blender */blender.exe"]}',
+      {
+        [`${base}/Blender 4.1/blender.exe`]: 'x',
+        [`${base}/Blender 5.3/blender.exe`]: 'x',
+        [`${base}/Blender 4.5/blender.exe`]: 'x',
+        [`${base}/Blender 10.0/readme.txt`]: 'x',
+      },
+    )
+    const r = await detectIntegration(reg.integrations[0] as never, parseEnv(''), d)
+    expect(r).toMatchObject({ installed: true })
+    expect((r as { path: string }).path.replace(/\\/g, '/')).toBe(`${base}/Blender 5.3/blender.exe`)
+  })
+
+  it('a * candidate on a network path is never run', async () => {
+    const { d, reg, spy } = await registryWith(
+      '{"candidates": ["//server/share/Blender */blender.exe"], "version": {"args": ["--version"], "pattern": "([0-9]+)"}}',
+      { '//server/share/Blender 5.0/blender.exe': 'x' },
+    )
+    const r = await detectIntegration(reg.integrations[0] as never, parseEnv(''), d)
+    expect(r.installed).toBe(false)
+    expect(spy).toEqual([])
+  })
+
+  it('the Blender manifest parses with three launch actions and no extension or bridge', async () => {
+    const m = IntegrationManifest.parse(
+      JSON.parse(await read(join(repoRoot, 'integrations/blender/integration.json'))),
+    )
+    expect(m.launch.map((a) => a.id)).toEqual(['open', 'open-rig', 'folder'])
+    expect(m.launch.find((a) => a.id === 'open-rig')).toMatchObject({
+      pickProject: true,
+      bridgeTool: 'rig_open',
+    })
+    expect(m.extension).toBeUndefined()
+    expect(m.bridge).toBeUndefined()
+    expect(m.detect.env).toBe('BLENDER_PATH')
   })
 })

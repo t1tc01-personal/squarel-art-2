@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "blender",
+  "name": "Blender",
+  "description": "Dựng xương một lần, Claude vẽ mọi frame. Lưu trong Blender là sprite tự render lại.",
+  "icon": "icon.png",
+  "accent": "#F28C28",
+  "platforms": ["win32"],
+  "detect": {
+    "env": "BLENDER_PATH",
+    "candidates": ["%ProgramFiles%\\Blender Foundation\\Blender *\\blender.exe", "%ProgramFiles(x86)%\\Steam\\steamapps\\common\\Blender\\blender.exe"],
+    "version": { "args": ["--version"], "pattern": "Blender (\\d+\\.\\d+(?:\\.\\d+)?)" }
+  },
+  "install": [
+    { "id": "winget", "label": "Cài bằng winget", "note": "Bản chính thức từ Blender Foundation, khoảng 400 MB.",
+      "run": ["winget", "install", "-e", "--id", "BlenderFoundation.Blender"] },
+    { "id": "existing", "label": "Đã có Blender", "pickFile": "blender.exe", "setEnv": "BLENDER_PATH" }
+  ],
+  "launch": [
+    { "id": "open", "label": "Mở Blender", "default": true, "run": ["{exe}"] },
+    { "id": "open-rig", "label": "Mở rig…", "pickProject": true, "bridgeTool": "rig_open" },
+    { "id": "folder", "label": "Mở thư mục cài đặt", "reveal": "{exeDir}" }
+  ],
+  "checks": [
+    { "id": "installed", "label": "Đã cài và chạy được", "builtin": "detect" },
+    { "id": "version", "label": "Phiên bản 4.2 trở lên", "run": ["pnpm", "blender:check"] },
+    { "id": "render", "label": "Render thử", "run": ["pnpm", "blender:test"], "manual": true }
+  ]
+}

@@ -112,6 +112,39 @@ function rejectPath(p: string): string | undefined {
   return undefined
 }
 
+const versionKey = (name: string) => (name.match(/\d+/g) ?? []).map(Number)
+const newerFirst = (a: string, b: string) => {
+  const x = versionKey(a)
+  const y = versionKey(b)
+  for (let i = 0; i < Math.max(x.length, y.length); i++)
+    if ((x[i] ?? -1) !== (y[i] ?? -1)) return (y[i] ?? -1) - (x[i] ?? -1)
+  return 0
+}
+
+// A candidate like C:/…/Blender STAR/blender.exe (STAR = an asterisk) → every matching path, newest
+// version folder first. One asterisk, inside one folder name; never on a network path (it would list
+// a remote share).
+const escapeRe = (s: string) => s.replace(/[.+?^$()|[\]{}\\]/g, '\\$&')
+async function expandStar(p: string, d: Deps): Promise<string[]> {
+  const BS = String.fromCharCode(92)
+  if ((p[0] === '/' || p[0] === BS) && (p[1] === '/' || p[1] === BS)) return []
+  const parts = p.split(/[\\/]/)
+  const at = parts.findIndex((s) => s.includes('*'))
+  if (at <= 0 || parts.filter((s) => s.includes('*')).length > 1) return []
+  const dir = parts.slice(0, at).join(BS)
+  const re = new RegExp(`^${parts[at].split('*').map(escapeRe).join('.*')}$`, 'i')
+  let names: string[]
+  try {
+    names = (await d.fs.readdir(dir.endsWith(':') ? `${dir}${BS}` : dir)).map(String)
+  } catch {
+    return []
+  }
+  return names
+    .filter((n) => re.test(n))
+    .sort(newerFirst)
+    .map((n) => [...parts.slice(0, at), n, ...parts.slice(at + 1)].join(BS))
+}
+
 export async function detectIntegration(i: LoadedIntegration, envDoc: EnvDoc, d: Deps): Promise<Detected> {
   const { detect } = i.manifest
   const candidates: string[] = []
@@ -126,7 +159,8 @@ export async function detectIntegration(i: LoadedIntegration, envDoc: EnvDoc, d:
   }
   for (const c of detect.candidates ?? []) {
     const e = expandEnv(c, d.env)
-    if (e) candidates.push(e)
+    if (e && e.includes('*')) candidates.push(...(await expandStar(e, d)))
+    else if (e) candidates.push(e)
   }
   let path: string | undefined
   for (const c of candidates) {

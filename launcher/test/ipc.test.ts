@@ -298,6 +298,18 @@ describe('ipc handlers', () => {
       { value: string }
     >
     expect(view.ASEPRITE_PATH?.value).toBe(EXE)
+    // BLENDER_PATH follows the same rule: typed paths are refused, picked ones accepted.
+    const BLENDER = join(ROOT, 'tools', 'Blender 4.5', 'blender.exe')
+    await expect(h.handle('env:set', APP, { key: 'BLENDER_PATH', value: BLENDER })).rejects.toThrow(
+      /hộp thoại/,
+    )
+    picked.file = BLENDER
+    await h.handle('dialog:pickFile', APP, { filters: [{ name: 'Blender', extensions: ['exe'] }] })
+    const v2 = (await h.handle('env:set', APP, { key: 'BLENDER_PATH', value: BLENDER })) as Record<
+      string,
+      { value: string }
+    >
+    expect(v2.BLENDER_PATH?.value).toBe(BLENDER)
     // Current DATA_DIR may be written back; clearing is always allowed; a new one needs the dialog.
     await h.handle('env:set', APP, { key: 'DATA_DIR', value: DATA })
     await expect(h.handle('env:set', APP, { key: 'DATA_DIR', value: ELSEWHERE })).rejects.toThrow(/hộp thoại/)

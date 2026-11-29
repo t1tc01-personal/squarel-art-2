@@ -170,6 +170,7 @@ export function Settings() {
 
   const provider = (value('IMAGE_PROVIDER') || 'cloudflare') as Provider
   const aseprite = state?.selected.includes('aseprite') && components.some((c) => c.id === 'aseprite')
+  const blender = state?.selected.includes('blender') && components.some((c) => c.id === 'blender')
   const envFile = state?.squarelDir ? `${state.squarelDir}\\.env` : undefined
 
   return (
@@ -274,6 +275,22 @@ export function Settings() {
                     ),
                 },
               })}
+            </Card>
+          )}
+          {blender && (
+            <Card title="Blender">
+              {plainField('BLENDER_PATH', 'BLENDER_PATH', {
+                readOnly: true,
+                placeholder: 'Tự tìm trong Program Files\\Blender Foundation',
+                action: {
+                  label: 'Chọn',
+                  onClick: () =>
+                    void pickInto('BLENDER_PATH', () =>
+                      api.pickFile({ filters: [{ name: 'Blender', extensions: ['exe'] }] }),
+                    ),
+                },
+              })}
+              <p className="field-hint">Cần Blender 4.2 trở lên. Để trống thì Squarel tự tìm bản mới nhất.</p>
             </Card>
           )}
           <Card title="Bridge & khởi động">

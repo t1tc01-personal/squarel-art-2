@@ -262,6 +262,7 @@ export function createIpcHandlers(ctx: IpcContext): IpcHandlers {
       case 'DATA_DIR':
         return path(false)
       case 'ASEPRITE_PATH':
+      case 'BLENDER_PATH':
         return path(true)
       default:
         return /^\S{1,512}$/.test(v) ? undefined : `${key} không được chứa khoảng trắng`
@@ -683,7 +684,7 @@ export function createIpcHandlers(ctx: IpcContext): IpcHandlers {
       const problem = envValueError(key, value)
       if (problem) throw new IpcError(problem)
       const s = await getState()
-      if ((key === 'DATA_DIR' || key === 'ASEPRITE_PATH') && value !== '') {
+      if ((key === 'DATA_DIR' || key === 'ASEPRITE_PATH' || key === 'BLENDER_PATH') && value !== '') {
         if (!fromMain(value, readVar(await readEnv(s), key)))
           throw new IpcError(`Hãy chọn ${key === 'DATA_DIR' ? 'thư mục' : 'file'} bằng hộp thoại`)
       }

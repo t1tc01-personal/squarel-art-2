@@ -17,6 +17,7 @@ export const ENV_KEYS = [
   'LOCAL_SD_URL',
   'BRIDGE_PORT',
   'ASEPRITE_PATH',
+  'BLENDER_PATH',
 ] as const
 export type EnvKey = (typeof ENV_KEYS)[number]
 /** Never leave main unmasked. */
