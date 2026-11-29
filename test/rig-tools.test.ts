@@ -535,6 +535,15 @@ describe('rig_open', () => {
       message: expect.stringMatching(/parts art changed.*rig\/\.blender-open\.json/s),
     })
   })
+  it('keeps the last render report beside the rig', async () => {
+    const slug = await animated()
+    const last = JSON.parse(readFileSync(rigFile(slug, 'last-render.json'), 'utf8'))
+    const head = (await ctx.arts!.readHead(`${slug}-sprites`)).versionId
+    expect(last).toMatchObject({ versionId: head, sprites: `${slug}-sprites`, outlineGaps: 0 })
+    expect(last.animations[0].name).toBe('run')
+    expect(last.frames).toBeGreaterThan(0)
+    expect(typeof last.at).toBe('string')
+  })
   it('stamps its own saves so a watcher can tell them from Blender saves', async () => {
     const slug = await animated()
     const stamp = JSON.parse(readFileSync(rigFile(slug, '.last-write.json'), 'utf8'))

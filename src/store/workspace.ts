@@ -36,6 +36,7 @@ export const ART_GITIGNORE = `*/.lock
 */rig/*.blend1
 */rig/.blender-open.json
 */rig/.last-write.json
+*/rig/last-render.json
 `
 
 export type WorkspaceDefaults = {

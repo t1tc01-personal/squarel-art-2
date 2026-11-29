@@ -155,6 +155,20 @@ export async function renderRig(
   await writeRigSpec(ctx, slug, synced)
   const report = await renderAndCommit(ctx, synced, prepared, result, result.outDir)
   if (!report) return { text: 'Nothing to render: add a motion with rig_animate.', images: [], spec: synced }
+  // The Launcher's "Lần render gần nhất" reads this; Claude's renders and Blender-save renders both land here.
+  writeFileSync(
+    artStore(ctx).projectPath(slug, 'rig', 'last-render.json'),
+    `${JSON.stringify({
+      versionId: report.versionId,
+      at: new Date().toISOString(),
+      sprites: synced.sprites,
+      frames: report.animations.reduce((n, a) => n + a.frames, 0),
+      animations: report.animations.map((a) => ({ name: a.name, frames: a.frames })),
+      outlineGaps: report.outlineGaps,
+      warnings: report.warnings,
+    })}
+`,
+  )
   const sprites = await artStore(ctx).readHead(synced.sprites)
   return {
     text: formatReport(synced.sprites, report),

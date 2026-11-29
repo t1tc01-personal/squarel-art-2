@@ -571,6 +571,7 @@ export class BridgeServer implements EditorHost {
     } catch {
       return // the blend went away
     }
+    for (const c of this.clients) this.send(c, { type: 'rig.rendering', ref })
     let msg: ServerMessage
     try {
       const r = await runTool('rig_render', { art }, await this.toolContext(ref))

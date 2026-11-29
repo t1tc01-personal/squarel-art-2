@@ -144,7 +144,7 @@ describe('store', () => {
     await new Store(fresh, { project: ws, hooks: false }).init()
     expect(readFileSync(join(fresh, '.gitignore'), 'utf8')).toBe(ART_GITIGNORE)
     expect(ART_GITIGNORE).toBe(
-      '*/.lock\n*.tmp\n*/.work-*.json\n*/proposals/\n*/exports/\n*/work.aseprite\n*/thumb.png\n.*.importing/\n*/rig/history/\n*/rig/renders/\n*/preview.png\n*/preview.json\n*/rig/*.blend1\n*/rig/.blender-open.json\n*/rig/.last-write.json\n',
+      '*/.lock\n*.tmp\n*/.work-*.json\n*/proposals/\n*/exports/\n*/work.aseprite\n*/thumb.png\n.*.importing/\n*/rig/history/\n*/rig/renders/\n*/preview.png\n*/preview.json\n*/rig/*.blend1\n*/rig/.blender-open.json\n*/rig/.last-write.json\n*/rig/last-render.json\n',
     )
   })
 
@@ -278,6 +278,7 @@ describe('preview strip', () => {
       '*/rig/*.blend1',
       '*/rig/.blender-open.json',
       '*/rig/.last-write.json',
+      '*/rig/last-render.json',
     ])
       expect(ART_GITIGNORE.split('\n')).toContain(line)
   })

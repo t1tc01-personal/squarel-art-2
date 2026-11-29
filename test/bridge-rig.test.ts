@@ -56,14 +56,17 @@ async function startBridge(rig = createFakeRigRunner()) {
 /** A connected client that keeps every rig.rendered it gets. */
 async function listen(): Promise<{
   rendered: Extract<ServerMessage, { type: 'rig.rendered' }>[]
+  order: string[]
   ws: WebSocket
 }> {
   const ws = new WebSocket(`ws://127.0.0.1:${bridge!.port}/bridge`)
   sockets.push(ws)
   const rendered: Extract<ServerMessage, { type: 'rig.rendered' }>[] = []
+  const order: string[] = []
   const inbox: ServerMessage[] = []
   ws.on('message', (raw) => {
     const m = JSON.parse(String(raw)) as ServerMessage
+    if (m.type.startsWith('rig.')) order.push(m.type)
     if (m.type === 'rig.rendered') rendered.push(m)
     else inbox.push(m)
   })
@@ -73,7 +76,7 @@ async function listen(): Promise<{
   })
   ws.send(JSON.stringify({ type: 'hello', client: 'test', protocol: 2 }))
   while (!inbox.some((m) => m.type === 'welcome')) await sleep(20)
-  return { rendered, ws }
+  return { rendered, order, ws }
 }
 
 async function until(pred: () => boolean, ms: number, what: string) {
@@ -108,6 +111,7 @@ describe('bridge re-renders when Blender saves the rig', () => {
     await until(() => c.rendered.length > 0, 6000, 'rig.rendered')
     expect(c.rendered[0]).toMatchObject({ type: 'rig.rendered', ref: 'game/knight', ok: true })
     expect(await k.spritesHead()).not.toBe(before)
+    expect(c.order).toEqual(['rig.rendering', 'rig.rendered'])
   })
 
   it("ignores Squarel's own saves", async () => {

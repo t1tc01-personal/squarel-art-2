@@ -67,6 +67,8 @@ export type ServerMessage =
   | { type: 'status'; version: string; clients: BridgeClientInfo[] }
   /** Sent to every client after a rig.blend saved outside Squarel (Blender) was re-rendered; ref is the parts art. */
   | { type: 'rig.rendered'; ref: string; ok: boolean; text: string }
+  /** Sent first, when such a render starts. */
+  | { type: 'rig.rendering'; ref: string }
   | { type: 'error'; code: string; message: string }
 
 /** Sent (then the socket is closed) to a client whose `hello` lacks `protocol: 2`. */
