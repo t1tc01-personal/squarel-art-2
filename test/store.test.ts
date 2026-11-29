@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { decode } from 'fast-png'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { addFrame, celKey, createDoc, removeFrame } from '../src/core/index.ts'
-import { ConflictError, Store, slugify } from '../src/store/store.ts'
+import { addFrame, celKey, createDoc, ensureColor, removeFrame } from '../src/core/index.ts'
+import { ConflictError, renderPreview, Store, slugify } from '../src/store/store.ts'
 import { ART_GITIGNORE, catalogPath, type Workspace } from '../src/store/workspace.ts'
 import { celOf, spriteDoc, tempDir } from './helpers.ts'
 
@@ -250,6 +250,25 @@ describe('preview strip', () => {
     doc.meta.rig = { parts: 'knight', pivot: [4, 7] }
     const p = await store.createProject({ name: 'Knight sprites', doc, source: 'blender' })
     expect(previewJson(p.slug).rig).toEqual({ parts: 'knight' })
+  })
+
+  it('shrinks frames over 128 px and stays fast and under 1 MB on big noisy arts', async () => {
+    const doc = createDoc({ width: 256, height: 256, purpose: 'game', palette: [] })
+    const colors = Array.from({ length: 200 }, (_, i) =>
+      ensureColor(doc, `#${((i * 2654435761) >>> 8).toString(16).padStart(6, '0').slice(0, 6)}`),
+    )
+    let seed = 1
+    const cel = doc.cels[celKey(doc.layers[0].id, doc.frames[0].id)]
+    for (let i = 0; i < cel.length; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff
+      cel[i] = colors[seed % colors.length]
+    }
+    for (let i = 1; i < 60; i++) addFrame(doc, { copyFromId: doc.frames[0].id })
+    const t0 = Date.now()
+    const r = renderPreview(doc, 'v000001')!
+    expect(Date.now() - t0).toBeLessThan(8000)
+    expect([r.info.frameW, r.info.frameH]).toEqual([128, 128])
+    expect(r.png.length).toBeLessThanOrEqual(1024 * 1024)
   })
 
   it('keeps preview files out of git', () => {

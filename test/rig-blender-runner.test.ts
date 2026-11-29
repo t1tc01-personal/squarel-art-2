@@ -219,12 +219,15 @@ describe('createBlenderRunner.openGui', () => {
     const calls: { file: string; args: string[] }[] = []
     const runner = createBlenderRunner('blender.exe', {
       scriptDir: 'S',
-      spawn: (file, args) => {
+      spawn: async (file, args) => {
         calls.push({ file, args })
         return 4242
       },
     })
-    expect(await runner.openGui('D:/a/rig.blend', { animation: 'run' })).toEqual({ pid: 4242 })
+    expect(await runner.openGui('D:/a/rig.blend', { animation: 'run' })).toEqual({
+      pid: 4242,
+      image: 'blender.exe',
+    })
     expect(calls).toEqual([
       { file: 'blender.exe', args: ['D:/a/rig.blend', '--python', join('S', 'open.py'), '--', 'run'] },
     ])
@@ -246,5 +249,14 @@ describe('findBlender on Steam', () => {
     writeFileSync(join(dir, 'blender.exe'), '')
     const pf = exeIn(t.dir, '4.5')
     expect(findBlender({}, { programFiles: [t.dir] })).toBe(pf)
+  })
+})
+
+describe('openGui with a missing Blender', () => {
+  it('rejects instead of crashing the process', async () => {
+    t = tempDir()
+    const runner = createBlenderRunner(join(t.dir, 'gone', 'blender.exe'))
+    await expect(runner.openGui('x.blend', {})).rejects.toThrow(/could not start Blender/)
+    await new Promise((r) => setTimeout(r, 200)) // a late 'error' event would fail the run here
   })
 })

@@ -512,6 +512,29 @@ describe('rig_open', () => {
     await call('rig_animate', { art: slug, remove: ['run'] })
     expect(existsSync(marker(slug))).toBe(false)
   })
+  it.skipIf(process.platform !== 'win32')(
+    'ignores a marker whose pid now belongs to another program',
+    async () => {
+      const slug = await animated()
+      // this test process is alive, but it is not blender.exe
+      writeFileSync(marker(slug), JSON.stringify({ pid: process.pid, image: 'blender.exe', at: 'x' }))
+      await call('rig_animate', { art: slug, remove: ['run'] })
+      expect(existsSync(marker(slug))).toBe(false)
+    },
+  )
+  it('says to close Blender when the parts changed while it is open, and names the marker', async () => {
+    const slug = await animated()
+    await call('rig_open', { art: slug })
+    await ctx.arts!.withHead(slug, 'claude', 'repaint', (doc) => {
+      const torso = doc.layers.find((l) => l.name === 'torso')!
+      const cel = doc.cels[celKey(torso.id, doc.frames[0].id)]
+      cel[cel.findIndex((v) => v > 0)] = 1
+    })
+    await expect(call('rig_render', { art: slug })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringMatching(/parts art changed.*rig\/\.blender-open\.json/s),
+    })
+  })
   it('stamps its own saves so a watcher can tell them from Blender saves', async () => {
     const slug = await animated()
     const stamp = JSON.parse(readFileSync(rigFile(slug, '.last-write.json'), 'utf8'))

@@ -4,9 +4,15 @@
 Shows one action on the rig's armature, fits the timeline to it and looks through the render camera,
 so the user starts from what Squarel renders.
 """
+import os
 import sys
 
 import bpy
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import compat  # noqa: E402  (same folder, for --python and for import)
 
 
 def _wanted():
@@ -22,11 +28,10 @@ def show(name):
     arm = _armature()
     action = bpy.data.actions.get(name) if name else None
     if arm is not None and action is not None:
-        if arm.animation_data is None:
-            arm.animation_data_create()
-        arm.animation_data.action = action
+        compat.assign_action(arm, action)  # also picks the action slot on Blender 4.4+
         start, end = action.frame_range
         scene = bpy.context.scene
+        scene.render.fps = int(action.get('squarel_fps', scene.render.fps))
         scene.frame_start = int(start)
         scene.frame_end = int(end)
         scene.frame_set(int(start))

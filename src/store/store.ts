@@ -59,33 +59,56 @@ export interface PreviewInfo {
   rig?: { parts: string }
 }
 
-/** Every frame at native size, left to right; frames are dropped from the end to stay under 1 MB. */
+export const PREVIEW_MAX_SIDE = 128
+
+/** Every frame left to right, each at most 128 px on its long side; frames are dropped from the end to stay under 1 MB. */
 export function renderPreview(
   doc: PixelDoc,
   head: string,
 ): { png: Uint8Array; info: PreviewInfo } | undefined {
   if (doc.frames.length < 2) return undefined
-  const { width: w, height: h } = doc
-  const pixels = doc.frames.map((f) => composeFrame(doc, f.id))
-  for (let n = doc.frames.length; n >= 1; n--) {
+  const k = Math.ceil(Math.max(doc.width, doc.height) / PREVIEW_MAX_SIDE)
+  const w = Math.ceil(doc.width / k)
+  const h = Math.ceil(doc.height / k)
+  const frames = doc.frames.map((f) => {
+    const src = composeFrame(doc, f.id)
+    if (k === 1) return src
+    const out = new Uint8ClampedArray(w * h * 4)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const si = (Math.min(doc.height - 1, y * k) * doc.width + Math.min(doc.width - 1, x * k)) * 4
+        out.set(src.subarray(si, si + 4), (y * w + x) * 4)
+      }
+    return out
+  })
+  const strip = (n: number) => {
     const data = new Uint8ClampedArray(n * w * h * 4)
     for (let i = 0; i < n; i++)
       for (let y = 0; y < h; y++)
-        data.set(pixels[i].subarray(y * w * 4, (y + 1) * w * 4), (y * n * w + i * w) * 4)
-    const png = encodePng({ data, width: n * w, height: h })
-    if (png.length > PREVIEW_MAX_BYTES && n > 1) continue
-    const info: PreviewInfo = {
-      head,
-      frameW: w,
-      frameH: h,
-      frames: doc.frames.slice(0, n).map((f, i) => ({ x: i * w, durationMs: f.durationMs })),
-      tags: (doc.meta.tags ?? []).map(({ name, from, to }) => ({ name, from, to })),
-    }
-    if (n < doc.frames.length) info.truncated = true
-    if (doc.meta.rig) info.rig = { parts: doc.meta.rig.parts }
-    return { png, info }
+        data.set(frames[i].subarray(y * w * 4, (y + 1) * w * 4), (y * n * w + i * w) * 4)
+    return encodePng({ data, width: n * w, height: h })
   }
-  return undefined
+  let n = doc.frames.length
+  let png = strip(n)
+  // Too big: guess the count from the size, then shrink by 20% until it fits (a few encodes, not n).
+  if (png.length > PREVIEW_MAX_BYTES) {
+    n = Math.max(1, Math.floor((n * PREVIEW_MAX_BYTES * 0.9) / png.length))
+    png = strip(n)
+    while (png.length > PREVIEW_MAX_BYTES && n > 1) {
+      n = Math.max(1, Math.floor(n * 0.8))
+      png = strip(n)
+    }
+  }
+  const info: PreviewInfo = {
+    head,
+    frameW: w,
+    frameH: h,
+    frames: doc.frames.slice(0, n).map((f, i) => ({ x: i * w, durationMs: f.durationMs })),
+    tags: (doc.meta.tags ?? []).map(({ name, from, to }) => ({ name, from, to })),
+  }
+  if (n < doc.frames.length) info.truncated = true
+  if (doc.meta.rig) info.rig = { parts: doc.meta.rig.parts }
+  return { png, info }
 }
 
 export interface VersionInfo {

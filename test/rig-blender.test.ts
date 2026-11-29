@@ -1,4 +1,5 @@
 // Real-Blender tests: skipped when Blender is not installed. Run with `pnpm blender:test`.
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -178,6 +179,23 @@ describe.skipIf(!exe)('real Blender', { timeout: 180_000 }, () => {
     const b = readFileSync(join(outDir, again.renders!.still[0].color))
     expect(Buffer.compare(a, b)).toBe(0)
     expect(again.joints).toEqual(rig.joints)
+  })
+
+  it('open.py shows the asked action (with its slot) at its fps', () => {
+    const dir = join(import.meta.dirname, '..', 'integrations', 'blender', 'squarel_rig')
+    const probe = [
+      'import sys',
+      `sys.path.insert(0, ${JSON.stringify(dir)})`,
+      'import open as o',
+      'o.show("run")',
+      'import bpy',
+      'arm = next(x for x in bpy.data.objects if x.type == "ARMATURE")',
+      'ad = arm.animation_data',
+      'slot = getattr(ad, "action_slot", True)',
+      'print("SHOW", ad.action.name, slot is not None, bpy.context.scene.render.fps)',
+    ].join('\n')
+    const out = execFileSync(exe!, ['-b', job.blendOut!, '--python-expr', probe], { encoding: 'utf8' })
+    expect(out).toMatch(/SHOW run True 12/)
   })
 
   it('exports a motion that round-trips', async () => {

@@ -1,7 +1,7 @@
 import { execFile, spawn as nodeSpawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { REPO_ROOT } from '../config.ts'
 import type { RigJobResult, RigRunner } from '../shared/rig.ts'
 
@@ -66,15 +66,19 @@ function readError(resultPath: string): string | undefined {
   }
 }
 
-/** Starts a detached GUI process and returns its pid. */
-export type SpawnFn = (file: string, args: string[]) => number
+/** Starts a detached GUI process and resolves with its pid once it runs. */
+export type SpawnFn = (file: string, args: string[]) => Promise<number>
 
-const defaultSpawn: SpawnFn = (file, args) => {
-  const child = nodeSpawn(file, args, { detached: true, stdio: 'ignore', windowsHide: false })
-  child.unref()
-  if (!child.pid) throw new Error(`could not start ${file}`)
-  return child.pid
-}
+const defaultSpawn: SpawnFn = (file, args) =>
+  new Promise((resolve, reject) => {
+    const child = nodeSpawn(file, args, { detached: true, stdio: 'ignore', windowsHide: false })
+    // A missing exe emits 'error' instead of 'spawn'; unhandled, it would kill this process.
+    child.once('error', (e) => reject(new Error(`could not start Blender (${file}): ${e.message}`)))
+    child.once('spawn', () => {
+      child.unref()
+      resolve(child.pid as number)
+    })
+  })
 
 /** Runs one job per Blender process: `blender -b --factory-startup [blend] --python job.py -- job.json result.json`. */
 export function createBlenderRunner(
@@ -88,7 +92,7 @@ export function createBlenderRunner(
   return {
     async openGui(blend, { animation }) {
       const args = [blend, '--python', join(scriptDir, 'open.py'), '--', animation ?? '']
-      return { pid: spawn(exe, args) }
+      return { pid: await spawn(exe, args), image: basename(exe).toLowerCase() }
     },
     async run(job, { blend, signal }) {
       const dir = mkdtempSync(join(tmpdir(), 'squarel-rig-'))

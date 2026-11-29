@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
   existsSync,
@@ -112,7 +113,23 @@ function backupBlend(ctx: ToolContext, slug: string): void {
  */
 export const BLENDER_OPEN_FILE = '.blender-open.json'
 export const LAST_WRITE_FILE = '.last-write.json'
-export const BLEND_OPEN_REFUSAL = 'rig.blend is open in Blender: save and close Blender, then try again'
+export const BLEND_OPEN_REFUSAL =
+  'rig.blend is open in Blender: save and close Blender, then try again (if Blender is already closed, delete rig/.blender-open.json)'
+
+/** Image name of a running process (Windows), to tell a reused pid from the Blender rig_open started. */
+function imageOf(pid: number): string | undefined {
+  if (process.platform !== 'win32') return undefined
+  try {
+    const out = execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 5000,
+    })
+    return /^"([^"]+)"/m.exec(out)?.[1]?.toLowerCase()
+  } catch {
+    return undefined
+  }
+}
 
 const alive = (pid: number) => {
   try {
@@ -124,12 +141,19 @@ const alive = (pid: number) => {
 }
 
 /** The Blender window rig_open started on this rig, if it is still running; a stale marker is removed. */
-export function blenderOpen(ctx: ToolContext, slug: string): { pid: number; at: string } | undefined {
+export function blenderOpen(
+  ctx: ToolContext,
+  slug: string,
+): { pid: number; at: string; image?: string } | undefined {
   const file = rigPath(ctx, slug, BLENDER_OPEN_FILE)
   if (!existsSync(file)) return undefined
   try {
-    const m = JSON.parse(readFileSync(file, 'utf8')) as { pid: number; at: string }
-    if (Number.isInteger(m.pid) && m.pid > 0 && alive(m.pid)) return m
+    const m = JSON.parse(readFileSync(file, 'utf8')) as { pid: number; at: string; image?: string }
+    if (Number.isInteger(m.pid) && m.pid > 0 && alive(m.pid)) {
+      // After a reboot the pid may belong to another program: on Windows, the image name must match.
+      const image = m.image ? imageOf(m.pid) : undefined
+      if (!m.image || process.platform !== 'win32' || image === undefined || image === m.image) return m
+    }
   } catch {
     // unreadable marker: treat as stale
   }
@@ -137,8 +161,11 @@ export function blenderOpen(ctx: ToolContext, slug: string): { pid: number; at: 
   return undefined
 }
 
-export function markBlenderOpen(ctx: ToolContext, slug: string, pid: number): void {
-  writeFileSync(rigPath(ctx, slug, BLENDER_OPEN_FILE), JSON.stringify({ pid, at: new Date().toISOString() }))
+export function markBlenderOpen(ctx: ToolContext, slug: string, pid: number, image: string): void {
+  writeFileSync(
+    rigPath(ctx, slug, BLENDER_OPEN_FILE),
+    JSON.stringify({ pid, image, at: new Date().toISOString() }),
+  )
 }
 
 /** What rig.blend looked like after Squarel's own last save, so a watcher can ignore that write. */

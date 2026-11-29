@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { decodePng, encodePng } from '../../src/core/png.ts'
 import type {
   RigJob,
@@ -39,7 +39,7 @@ export function createFakeRigRunner(
     /** Records the request; the "Blender window" is this test process, so its pid is alive. */
     async openGui(blend, { animation }) {
       opened.push({ blend, animation })
-      return { pid: process.pid }
+      return { pid: process.pid, image: basename(process.execPath).toLowerCase() }
     },
     async run(job, { blend }) {
       jobs.push(structuredClone(job))

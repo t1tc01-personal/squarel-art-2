@@ -132,6 +132,11 @@ export async function renderRig(
   const { prepared } = head
   const partsChanged = head.versionId !== spec.partsVersion
   const edits = !!(o.setActions?.length || o.removeActions?.length)
+  if (partsChanged && blenderOpen(ctx, slug))
+    throw new ToolError(
+      'CONFLICT',
+      'The parts art changed since rig.blend was last updated, and Blender has rig.blend open: close Blender, then run rig_render (if Blender is already closed, delete rig/.blender-open.json).',
+    )
   const result = await runRigJob(
     ctx,
     slug,
@@ -565,8 +570,14 @@ export const rigTools: ToolDef<any>[] = [
       if (open) return { text: `rig.blend of ${slug} is already open in Blender (pid ${open.pid}).` }
       return withRigLock(ctx, slug, async () => {
         const blend = artStore(ctx).projectPath(slug, 'rig', 'rig.blend')
-        const { pid } = await rigRunner(ctx).openGui(blend, { animation: i.animation })
-        markBlenderOpen(ctx, slug, pid)
+        let opened: { pid: number; image: string }
+        try {
+          opened = await rigRunner(ctx).openGui(blend, { animation: i.animation })
+        } catch (e) {
+          throw new ToolError('UNAVAILABLE', (e as Error).message)
+        }
+        const { pid } = opened
+        markBlenderOpen(ctx, slug, pid, opened.image)
         return {
           text: `Opened ${slug}/rig/rig.blend in Blender${i.animation ? ` on ${i.animation}` : ''}. Save there (Ctrl+S) and the sprites re-render; while it is open, rig changes from Squarel are refused.`,
           data: { art: slug, pid },
