@@ -420,6 +420,25 @@ describe('rig_motion_write', () => {
       'CONFLICT',
     )
   })
+  it('finds an existing motion by its id, not its file name', async () => {
+    const slug = await rigged()
+    mkdirSync(rigFile(slug, 'motions'), { recursive: true })
+    writeFileSync(
+      rigFile(slug, 'motions', 'zz-wave.json'),
+      JSON.stringify({ schema: 1, template: 'humanoid-side', ...wave }),
+    )
+    await expectCode(call('rig_motion_write', { art: slug, prompt: 'x', motion: wave }), 'CONFLICT')
+    expect(existsSync(rigFile(slug, 'motions', 'wave.json'))).toBe(false)
+  })
+  it("checks an art without a rig against its own parts: key 0 must list the art's weapon", async () => {
+    const slug = await addArt('plain', knightDoc())
+    const key0 = { ...wave.keys[0], rot: { ...wave.keys[0].rot } }
+    delete (key0.rot as Record<string, number>).weapon
+    const noWeapon = { ...wave, keys: [key0, wave.keys[1]] }
+    await expect(call('rig_motion_write', { art: slug, prompt: 'x', motion: noWeapon })).rejects.toThrow(
+      /weapon/,
+    )
+  })
   it('replaces its own earlier draft and says how to re-apply an animation that uses it', async () => {
     const slug = await rigged()
     await call('rig_motion_write', { art: slug, prompt: 'x', motion: wave })

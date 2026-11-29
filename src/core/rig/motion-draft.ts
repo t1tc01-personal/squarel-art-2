@@ -14,6 +14,7 @@ export interface Pose {
 type Affine = [number, number, number, number, number, number]
 
 const FEET = ['leg_f_lower', 'leg_b_lower']
+const HIPS = ['leg_f_upper', 'leg_b_upper']
 const LIMIT_SLACK = 10
 const MAX_TURN = 180
 const BOB_SHARE = 0.25
@@ -137,7 +138,9 @@ function restFrame(rig: PreparedRig) {
       .filter(([id]) => !optional.has(id))
       .flatMap(([, v]) => v.corners.map((c) => c[1])),
   )
-  return { ground, height: ground - top, feet }
+  const hips = HIPS.filter((h) => rest[h]).map((h) => rest[h].joint[1])
+  const hipHeight = hips.length ? ground - Math.min(...hips) : ground - top
+  return { ground, height: ground - top, hipHeight, feet }
 }
 
 const isJump = (m: Motion) => /jump|nhảy/i.test(`${m.id} ${m.name} ${m.description}`)
@@ -154,7 +157,8 @@ export function checkMotion(
   }
   const keys = [...m.keys].sort((a, b) => a.f - b.f)
   const limits = rig.template.limits ?? {}
-  const { ground, height, feet } = restFrame(rig)
+  const { ground, height, hipHeight, feet } = restFrame(rig)
+  const present = new Set(rig.parts.map((p) => p.id))
 
   for (const k of keys) {
     for (const [part, deg] of Object.entries(k.rot)) {
@@ -164,17 +168,24 @@ export function checkMotion(
         flag(k.f)
       }
     }
-    const maxBob = Math.floor(height * BOB_SHARE)
-    if (k.bob !== undefined && Math.abs(k.bob) > maxBob) {
-      errors.push(`frame ${k.f}: bob ${k.bob} is more than 25% of the height (${maxBob} px)`)
+    // Up: a quarter of the height. Down: the body may sink until the hips reach the ground
+    // (kneel, sit, lie down), since the legs hang off the same root.
+    const maxUp = Math.floor(height * BOB_SHARE)
+    const maxDown = Math.floor(hipHeight)
+    if (k.bob !== undefined && k.bob > maxUp) {
+      errors.push(`frame ${k.f}: bob ${k.bob} is more than 25% of the height (${maxUp} px)`)
+      flag(k.f)
+    }
+    if (k.bob !== undefined && -k.bob > maxDown) {
+      errors.push(`frame ${k.f}: bob ${k.bob} drops the hips below the ground (${maxDown} px at most)`)
       flag(k.f)
     }
   }
-  const parts = new Set(keys.flatMap((k) => Object.keys(k.rot)))
+  const parts = new Set(keys.flatMap((k) => Object.keys(k.rot)).filter((p) => present.has(p)))
   for (const part of parts) {
     const t = keys.filter((k) => part in k.rot)
     const pairs = t.slice(1).map((k, i) => [t[i], k])
-    if (m.loop && t.length > 1) pairs.push([t[t.length - 1], keys[0]])
+    if (m.loop && t.length > 1 && part in keys[0].rot) pairs.push([t[t.length - 1], keys[0]])
     for (const [a, b] of pairs) {
       const d = round1(Math.abs((b.rot[part] ?? 0) - a.rot[part]))
       if (d > MAX_TURN) {

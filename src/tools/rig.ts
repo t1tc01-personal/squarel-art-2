@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { composeFrame } from '../core/doc.ts'
@@ -464,7 +464,14 @@ export const rigTools: ToolDef<any>[] = [
       return withRigLock(ctx, slug, async () => {
         const spec = await readRigSpec(ctx, slug)
         const template = loadTemplate(spec?.template ?? 'humanoid-side')
-        const rig = spec ? (await prepareHead(ctx, slug, spec)).prepared : mannequinRig(template)
+        const rig = spec
+          ? (await prepareHead(ctx, slug, spec)).prepared
+          : await unriggedFigure(ctx, slug, template)
+        // Far-side limbs a rig_create would derive must be keyed too.
+        const have = new Set(rig.parts.map((p) => p.id))
+        const parts = template.parts
+          .filter((t) => have.has(t.id) || (t.farSideOf && have.has(t.farSideOf)))
+          .map((t) => t.id)
         const parsed = MotionSchema.safeParse({
           schema: 1,
           template: template.id,
@@ -477,7 +484,7 @@ export const rigTools: ToolDef<any>[] = [
         }
         const m = parsed.data
         try {
-          resolveMotion(m, { name: m.id, parts: rig.parts.map((p) => p.id) }, template)
+          resolveMotion(m, { name: m.id, parts }, template)
         } catch (e) {
           throw new ToolError('INVALID', (e as Error).message)
         }
@@ -485,6 +492,15 @@ export const rigTools: ToolDef<any>[] = [
           throw new ToolError('CONFLICT', `motion id "${m.id}" is a library motion: choose another id`)
         const dir = projectMotionDirs(ctx, slug)[0]
         const file = join(dir, `${m.id}.json`)
+        // rig_animate finds motions by id, so another file holding this id would shadow (or be shadowed by) this one.
+        const twin = listMotions(template.id, [dir]).find(
+          (x) => x.source === 'project' && x.motion.id === m.id && resolve(x.file) !== resolve(file),
+        )
+        if (twin)
+          throw new ToolError(
+            'CONFLICT',
+            `rig/motions/${basename(twin.file)} already defines motion "${m.id}": choose another id`,
+          )
         if (existsSync(file) && !i.overwrite) {
           const old = JSON.parse(readFileSync(file, 'utf8')) as { generated?: unknown }
           if (!old.generated)
@@ -535,6 +551,15 @@ export const rigTools: ToolDef<any>[] = [
     },
   }),
 ]
+
+/** The art's own figure when its layers are named after the template's parts, else the 64 px mannequin. */
+async function unriggedFigure(ctx: ToolContext, slug: string, template: RigTemplate): Promise<PreparedRig> {
+  try {
+    return prepareRig((await artStore(ctx).readHead(slug)).doc, template)
+  } catch {
+    return mannequinRig(template)
+  }
+}
 
 /** One rig job at a time per parts art: parallel calls would race on rig.blend and rig.json. */
 async function withRigLock<T>(ctx: ToolContext, slug: string, fn: () => Promise<T>): Promise<T> {

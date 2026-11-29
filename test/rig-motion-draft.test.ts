@@ -93,6 +93,22 @@ describe('checkMotion', () => {
       /^frame 1: bob 30 is more than 25%/,
     )
   })
+  it('lets the body drop as low as the hips (kneel, sit, lie down) but not below the ground', () => {
+    expect(checkMotion(withKeys([{ f: 1, rot: {}, bob: -20 }]), rig).errors).toEqual([])
+    expect(checkMotion(withKeys([{ f: 1, rot: {}, bob: -40 }]), rig).errors[0]).toMatch(
+      /^frame 1: bob -40 drops the hips below the ground/,
+    )
+  })
+  it('ignores turns of parts the rig does not have', () => {
+    const m = withKeys(
+      [
+        { f: 3, rot: { weapon: 200 } },
+        { f: 5, rot: { weapon: 190 } },
+      ],
+      { loop: true },
+    )
+    expect(checkMotion(m, rig).errors).toEqual([])
+  })
   it('warns when a foot sinks below the ground', () => {
     const r = checkMotion(withKeys([{ f: 1, rot: {}, bob: -4 }]), rig)
     expect(r.warnings.some((w) => /sinks \d+ px/.test(w))).toBe(true)
