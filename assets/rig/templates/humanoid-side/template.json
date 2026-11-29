@@ -16,6 +16,18 @@
     { "id": "leg_b_lower", "parent": "leg_b_upper", "joint": "top", "order": 3, "farSideOf": "leg_f_lower" }
   ],
   "sockets": { "grip": "arm_f_lower:hand", "tip": "weapon:top" },
+  "limits": {
+    "torso": [-90, 90],
+    "head": [-45, 45],
+    "arm_f_upper": [-230, 130],
+    "arm_f_lower": [-150, 5],
+    "arm_b_upper": [-230, 130],
+    "arm_b_lower": [-150, 5],
+    "leg_f_upper": [-120, 90],
+    "leg_f_lower": [-5, 150],
+    "leg_b_upper": [-120, 90],
+    "leg_b_lower": [-5, 150]
+  },
   "mannequin": {
     "heights": [32, 48, 64],
     "palette": {

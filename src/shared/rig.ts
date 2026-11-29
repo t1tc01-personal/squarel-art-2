@@ -46,6 +46,13 @@ export const TemplateSchema = z.object({
   parts: z.array(TemplatePartSchema).min(1),
   sockets: z.record(z.string(), z.string().regex(/^[a-z0-9_]+:(top|bottom|hand)$/)),
   mannequin: MannequinSchema,
+  /** Joint limits in degrees, relative to the parent part. A part without one turns freely. */
+  limits: z
+    .record(
+      PartId,
+      z.tuple([z.number(), z.number()]).refine(([a, b]) => a <= b, { message: 'min must not exceed max' }),
+    )
+    .optional(),
 })
 export type RigTemplate = z.infer<typeof TemplateSchema>
 
@@ -76,6 +83,10 @@ export const MotionSchema = z
     keys: z.array(MotionKeySchema).min(1),
     rootMotion: z.object({ dx: z.number() }).optional(),
     reviewed: z.string().optional(),
+    /** Set when an AI client wrote the motion from a user's request (rig_motion_write). */
+    generated: z
+      .object({ by: z.literal('ai'), prompt: z.string().min(1).max(500), at: z.string() })
+      .optional(),
   })
   .refine((m) => m.keys.every((k) => k.f < m.length), { message: 'every key frame must be < length' })
 export type Motion = z.infer<typeof MotionSchema>

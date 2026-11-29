@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createDoc, validateDoc } from '../src/core/index.ts'
-import { MotionSchema, RigSpecSchema } from '../src/shared/rig.ts'
+import { MotionSchema, RigSpecSchema, TemplateSchema } from '../src/shared/rig.ts'
+import { loadTemplate, RIG_ASSETS } from '../src/tools/rig-assets.ts'
 
 const base = {
   schema: 1,
@@ -62,5 +65,27 @@ describe('meta.rig', () => {
       rootMotion: { 'r-run-0': [1] as unknown as [number, number] },
     }
     expect(() => validateDoc(d)).toThrow(/meta\.rig/)
+  })
+})
+
+describe('joint limits and the generated stamp', () => {
+  const humanoidJson = JSON.parse(
+    readFileSync(join(RIG_ASSETS, 'templates', 'humanoid-side', 'template.json'), 'utf8'),
+  )
+  it('loads joint limits from the humanoid template', () => {
+    const t = loadTemplate('humanoid-side')
+    expect(t.limits?.leg_f_lower).toEqual([-5, 150])
+    expect(t.limits?.arm_f_upper).toEqual([-230, 130])
+    expect(t.limits?.weapon).toBeUndefined()
+  })
+  it('keeps the generated stamp on a motion', () => {
+    const m = MotionSchema.parse({
+      ...base,
+      generated: { by: 'ai', prompt: 'vẫy tay', at: '2026-11-30T00:00:00.000Z' },
+    })
+    expect(m.generated?.prompt).toBe('vẫy tay')
+  })
+  it('rejects a limit whose min is above its max', () => {
+    expect(TemplateSchema.safeParse({ ...humanoidJson, limits: { head: [10, -10] } }).success).toBe(false)
   })
 })
