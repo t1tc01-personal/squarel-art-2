@@ -18,7 +18,7 @@ import { RigSpecSchema } from '../src/shared/rig.ts'
 import type { PixelDoc } from '../src/shared/types.ts'
 import { createToolContext } from '../src/tools/context.ts'
 import { runTool } from '../src/tools/registry.ts'
-import { RIG_ASSETS } from '../src/tools/rig-assets.ts'
+import { loadTemplate, RIG_ASSETS } from '../src/tools/rig-assets.ts'
 import type { ToolContext, ToolResult } from '../src/tools/types.ts'
 import { createFakeRigRunner } from './fakes/fake-rig-runner.ts'
 import { makeProjectFolder, tempDir } from './helpers.ts'
@@ -367,5 +367,88 @@ describe('rig_animate, rig_motions, rig_templates', () => {
     expect(r.text).toContain('arm_f_upper')
     expect(r.text).toMatch(/optional: weapon/)
     expect(r.text).toMatch(/Generated if missing: arm_b_upper/)
+  })
+})
+
+describe('rig_motion_write', () => {
+  const allParts = loadTemplate('humanoid-side').parts.map((p) => p.id)
+  const wave = {
+    id: 'wave',
+    name: 'Wave',
+    description: 'Wave hello with the front hand',
+    loop: false,
+    fps: 12,
+    length: 8,
+    keys: [
+      { f: 0, rot: Object.fromEntries(allParts.map((p) => [p, 0])), bob: 0 },
+      { f: 4, rot: { arm_f_upper: -160, arm_f_lower: -30 } },
+    ],
+  }
+  async function rigged(name = 'knight', doc = knightDoc()): Promise<string> {
+    const slug = await addArt(name, doc)
+    await call('rig_create', { art: slug })
+    return slug
+  }
+
+  it('saves a checked motion with its prompt and returns a pose sheet', async () => {
+    const slug = await rigged()
+    const r = await call('rig_motion_write', { art: slug, prompt: 'vẫy tay chào', motion: wave })
+    const saved = JSON.parse(readFileSync(rigFile(slug, 'motions', 'wave.json'), 'utf8'))
+    expect(saved.generated).toMatchObject({ by: 'ai', prompt: 'vẫy tay chào' })
+    expect(saved.template).toBe('humanoid-side')
+    expect(r.images?.[0].alt).toBe('pose sheet')
+    expect(r.text).toContain('rig_animate add [{ motion: "wave" }]')
+    await call('rig_animate', { art: slug, add: [{ motion: 'wave' }] })
+  })
+  it('writes nothing when a check fails', async () => {
+    const slug = await rigged()
+    const bad = { ...wave, keys: [...wave.keys, { f: 5, rot: { leg_f_lower: -60 } }] }
+    await expectCode(call('rig_motion_write', { art: slug, prompt: 'x', motion: bad }), 'INVALID')
+    expect(existsSync(rigFile(slug, 'motions', 'wave.json'))).toBe(false)
+  })
+  it('never replaces a hand-made motion without overwrite, nor shadows a library id', async () => {
+    const slug = await rigged()
+    mkdirSync(rigFile(slug, 'motions'), { recursive: true })
+    writeFileSync(
+      rigFile(slug, 'motions', 'wave.json'),
+      JSON.stringify({ schema: 1, template: 'humanoid-side', ...wave }),
+    )
+    await expectCode(call('rig_motion_write', { art: slug, prompt: 'x', motion: wave }), 'CONFLICT')
+    await call('rig_motion_write', { art: slug, prompt: 'x', motion: wave, overwrite: true })
+    await expectCode(
+      call('rig_motion_write', { art: slug, prompt: 'x', motion: { ...wave, id: 'walk' } }),
+      'CONFLICT',
+    )
+  })
+  it('replaces its own earlier draft and says how to re-apply an animation that uses it', async () => {
+    const slug = await rigged()
+    await call('rig_motion_write', { art: slug, prompt: 'x', motion: wave })
+    await call('rig_animate', { art: slug, add: [{ motion: 'wave' }] })
+    const r = await call('rig_motion_write', { art: slug, prompt: 'x', motion: wave })
+    expect(r.text).toContain('rig_animate set [{ name: "wave" }]')
+  })
+  it('returns a library example, and checks against the mannequin when the art has no rig', async () => {
+    const ex = await call('rig_motion_write', { example: 'walk' })
+    expect(JSON.parse(ex.text.split('\n(library draft')[0]).id).toBe('walk')
+    await expectCode(call('rig_motion_write', { example: 'nope' }), 'NOT_FOUND')
+    const slug = await addArt('plain', knightDoc())
+    const r = await call('rig_motion_write', { art: slug, prompt: 'x', motion: wave })
+    expect(r.text).toContain('Run rig_create first')
+  })
+  it('accepts weapon keys on an art without a weapon layer', async () => {
+    const slug = await rigged(
+      'bare',
+      without(knightDoc(), (n) => n === 'weapon'),
+    )
+    const keys = [...wave.keys, { f: 6, rot: { weapon: 20 } }]
+    await call('rig_motion_write', { art: slug, prompt: 'x', motion: { ...wave, keys } })
+  })
+  it('refuses a key past the end, or a call with neither or both of example and motion', async () => {
+    const slug = await addArt('knight', knightDoc())
+    const late = { ...wave, keys: [...wave.keys, { f: 8, rot: {} }] }
+    await expectCode(call('rig_motion_write', { art: slug, prompt: 'x', motion: late }), 'INVALID')
+    expect(existsSync(rigFile(slug, 'motions', 'wave.json'))).toBe(false)
+    await expectCode(call('rig_motion_write', { art: slug }), 'INVALID')
+    await expectCode(call('rig_motion_write', { art: slug, motion: wave }), 'INVALID')
   })
 })

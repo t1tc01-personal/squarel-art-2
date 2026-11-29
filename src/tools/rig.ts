@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { z } from 'zod'
@@ -7,9 +7,11 @@ import { encodePng } from '../core/png.ts'
 import { renderRGBA } from '../core/preview.ts'
 import { buildMannequin } from '../core/rig/mannequin.ts'
 import { resolveMotion } from '../core/rig/motion.ts'
+import { checkMotion, mannequinRig, renderPoseSheet } from '../core/rig/motion-draft.ts'
 import { deriveFarSide, type PreparedRig, prepareRig } from '../core/rig/parts.ts'
 import {
   type Motion,
+  MotionSchema,
   RIG_SCALE,
   type RigAnimation,
   type RigJobAction,
@@ -405,6 +407,113 @@ export const rigTools: ToolDef<any>[] = [
           `${m.id}: ${m.description} (${m.length} frames @${m.fps} fps${m.loop ? ', loop' : ''})`,
       )
       return { text: lines.join('\n'), data: items.map((m) => ({ id: m.motion.id, source: m.source })) }
+    },
+  }),
+  defineTool({
+    name: 'rig_motion_write',
+    title: 'Write a rig motion',
+    description:
+      "Write a new motion for this art's rig from the user's request (one the library lacks), or with `example` read a library motion to learn the format. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.",
+    input: z.object({
+      art: artArg,
+      example: z.string().optional().describe('Motion id to read as an example (library or this art)'),
+      prompt: z.string().min(1).max(500).optional().describe("The user's request, stored with the motion"),
+      motion: z
+        .object({
+          id: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+          name: z.string().min(1),
+          description: z.string(),
+          loop: z.boolean(),
+          fps: z.number().int().min(1).max(60),
+          length: z.number().int().min(1).max(120),
+          keys: z.array(
+            z.object({
+              f: z.number().int().min(0),
+              rot: z.record(z.string(), z.number()).default({}),
+              bob: z.number().int().optional(),
+              note: z.string().optional(),
+            }),
+          ),
+          rootMotion: z.object({ dx: z.number() }).optional(),
+        })
+        .optional(),
+      overwrite: z.boolean().optional().describe('Replace a motion made by hand with the same id'),
+    }),
+    async handler(ctx, i) {
+      if (!i.example === !i.motion) throw new ToolError('INVALID', 'give either example or motion')
+      if (i.example) {
+        let template = 'humanoid-side'
+        let dirs: string[] = []
+        const slug = i.art ?? ctx.session.activeProject
+        if (slug && ctx.arts && (await ctx.arts.hasProject(slug))) {
+          template = (await readRigSpec(ctx, slug))?.template ?? template
+          dirs = projectMotionDirs(ctx, slug)
+        }
+        const item = findMotion(template, i.example, dirs)
+        if (!item) {
+          const known = listMotions(template, dirs).map((m) => m.motion.id)
+          throw new ToolError('NOT_FOUND', `no motion "${i.example}"; known: ${known.join(', ')}`)
+        }
+        const draft =
+          item.source === 'library' && !item.motion.reviewed ? '\n(library draft: not reviewed yet)' : ''
+        return { text: JSON.stringify(item.motion, null, 2) + draft, data: { id: item.motion.id } }
+      }
+      const motion = i.motion!
+      if (!i.prompt) throw new ToolError('INVALID', "motion needs prompt: the user's request")
+      const slug = await artSlug(ctx, i.art)
+      return withRigLock(ctx, slug, async () => {
+        const spec = await readRigSpec(ctx, slug)
+        const template = loadTemplate(spec?.template ?? 'humanoid-side')
+        const rig = spec ? (await prepareHead(ctx, slug, spec)).prepared : mannequinRig(template)
+        const parsed = MotionSchema.safeParse({
+          schema: 1,
+          template: template.id,
+          ...motion,
+          generated: { by: 'ai', prompt: i.prompt, at: new Date().toISOString() },
+        })
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0]
+          throw new ToolError('INVALID', `motion ${issue?.path.join('.')}: ${issue?.message}`)
+        }
+        const m = parsed.data
+        try {
+          resolveMotion(m, { name: m.id, parts: rig.parts.map((p) => p.id) }, template)
+        } catch (e) {
+          throw new ToolError('INVALID', (e as Error).message)
+        }
+        if (listMotions(template.id).some((x) => x.source === 'library' && x.motion.id === m.id))
+          throw new ToolError('CONFLICT', `motion id "${m.id}" is a library motion: choose another id`)
+        const dir = projectMotionDirs(ctx, slug)[0]
+        const file = join(dir, `${m.id}.json`)
+        if (existsSync(file) && !i.overwrite) {
+          const old = JSON.parse(readFileSync(file, 'utf8')) as { generated?: unknown }
+          if (!old.generated)
+            throw new ToolError(
+              'CONFLICT',
+              `rig/motions/${m.id}.json was made by hand: pass overwrite to replace it`,
+            )
+        }
+        const check = checkMotion(m, rig)
+        if (check.errors.length)
+          throw new ToolError('INVALID', `motion not saved:\n- ${check.errors.join('\n- ')}`)
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(file, `${JSON.stringify(m, null, 2)}\n`)
+        const using = spec?.animations.find((a) => a.motion === m.id)
+        const next = !spec
+          ? `Run rig_create first, then rig_animate add [{ motion: "${m.id}" }].`
+          : using
+            ? `rig_animate set [{ name: "${using.name}" }] re-applies it.`
+            : `Show the pose sheet to the user; when they approve, rig_animate add [{ motion: "${m.id}" }].`
+        const lines = [`Saved ${m.id} (${m.length} frames @ ${m.fps} fps) to rig/motions/${m.id}.json.`]
+        if (check.warnings.length) lines.push('Warnings:', ...check.warnings.map((w) => `- ${w}`))
+        lines.push(next)
+        const png = encodePng(renderPoseSheet(m, rig, check.flagged))
+        return {
+          text: lines.join('\n'),
+          images: [{ png, alt: 'pose sheet' }],
+          data: { file: `rig/motions/${m.id}.json`, warnings: check.warnings },
+        }
+      })
     },
   }),
   defineTool({
