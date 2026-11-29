@@ -8,9 +8,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Blender rig (needs Blender 4.2+): draw a character as one layer per body part, and `rig_create` builds a rig in Blender headlessly; `rig_animate` applies reviewed motions from a library (speed and amplitude adjustable), and `rig_render` renders them into a sprite art with an unbroken 1 px outline. Edits made in Blender to `rig/rig.blend` are read back and protected. Sprite sheet JSON now carries the pivot, per-frame sockets (`grip`, `tip`) and root motion. `rig_motions` and `rig_templates` list what is available. See docs/blender.md.
 - `rig_motion_write`: the AI client writes a brand-new motion from your request (wave, sit down…). It checks joint limits, windmill turns, sinking or sliding feet, then saves to the art's `rig/motions/` with your prompt and returns a pose sheet to review before `rig_animate`.
+- `rig_open` opens a rig in the Blender window on a chosen animation. Saving there (Ctrl+S) re-renders the sprites automatically through the bridge, and Squarel refuses to write `rig.blend` while Blender has it open.
+- Animated arts get `preview.png` and `preview.json` (all frames, timing, tags) for the Launcher.
+- `pnpm blender:check` reports the Blender version Squarel will use; Steam installs of Blender are found too.
 
 ### Changed
 
+- The six built-in motions are now examples for the AI instead of a reviewed library: every motion an art uses is written for it with `rig_motion_write`.
 - License: Squarel Art is now GPL-3.0-or-later (was PolyForm Shield 1.0.0), so the planned Blender add-on, which must be GPL-compatible, can live in the same repository. Releases up to 0.4.6 keep their PolyForm Shield license.
 
 ## [0.4.6] - 2026-11-25

@@ -66,12 +66,23 @@ Rendered knight-sprites v000001: attack 10 frames (830 ms). Outline gaps 0, clip
 
 ## Sửa trong Blender
 
-1. Mở `<parts art>/rig/rig.blend` trong Blender.
-2. Chọn armature `rig`, vào Pose Mode. Mỗi animation là một Action cùng tên. Chỉ xoay quanh trục nhìn (trục Z của bone); hai trục kia đã khoá.
-3. Lưu file (Ctrl+S) rồi đóng Blender.
-4. Gọi `rig_render`. Animation bạn đã sửa được đánh dấu `edited`; `rig_animate set` sẽ không ghi đè nó nếu không có `overwrite: true`.
+Mở rig bằng `rig_open` (nhờ Claude "mở rig trong Blender", hoặc chuột phải vào art trong Launcher → Mở bằng Blender). Blender mở `<parts art>/rig/rig.blend`, chọn sẵn animation bạn muốn và nhìn qua camera render. Gọi `rig_open` trên art sprites cũng được: Squarel mở rig của art bộ phận.
 
-Squarel không bao giờ ghi đè `rig.blend` khi một job thất bại. Mỗi lần ghi, bản cũ được chép vào `rig/history/` (giữ 20 bản mới nhất).
+1. Chọn armature `rig`, vào Pose Mode. Mỗi animation là một Action cùng tên. Chỉ xoay quanh trục nhìn (trục Z của bone); hai trục kia đã khoá.
+2. Lưu file (Ctrl+S). Bridge của Squarel thấy file đổi, chờ 1 giây rồi render lại sprite: có version mới, Launcher hiện thông báo. Không cần đóng Blender.
+3. Animation bạn đã sửa được đánh dấu `edited`; `rig_animate set` sẽ không ghi đè nó nếu không có `overwrite: true`.
+
+Trong lúc Blender đang mở file, Squarel **không ghi** `rig.blend`: những lệnh cần ghi (thêm, xoá hay đổi chuyển động; dựng lại sau khi bạn sửa tranh bộ phận) báo `rig.blend is open in Blender` cho tới khi bạn lưu và đóng Blender. Render thường vẫn chạy. Squarel biết file đang mở nhờ `rig/.blender-open.json` mà `rig_open` ghi; nếu bạn tự mở `rig.blend` bằng File > Open thì Squarel không biết, nên hãy mở bằng `rig_open`.
+
+Squarel không bao giờ ghi đè `rig.blend` khi một job thất bại. Mỗi lần Squarel ghi, bản cũ được chép vào `rig/history/` (giữ 20 bản mới nhất). Khi Blender lưu, nó tự giữ bản trước ở `rig.blend1` (không đưa vào git).
+
+Kiểm tra Blender trên máy:
+
+```powershell
+pnpm blender:check
+```
+
+Lệnh in phiên bản và đường dẫn, báo lỗi nếu không có Blender 4.2 trở lên. Squarel tìm Blender theo thứ tự: `BLENDER_PATH`, bản mới nhất trong `Program Files\Blender Foundation`, rồi bản Steam.
 
 ## Thiết lập render
 
@@ -122,7 +133,9 @@ Giới hạn khớp nằm trong template (`limits` trong `assets/rig/templates/<
 | `<parts art>/rig/rig.blend` | File Blender, nguồn chuẩn của rig sau lần dựng đầu |
 | `<parts art>/rig/history/` | Bản sao `rig.blend` trước mỗi lần ghi (không đưa vào git) |
 | `<parts art>/rig/renders/` | Thư mục tạm của mỗi job, xoá sau khi xong (không đưa vào git) |
-| `<parts art>/rig/motions/` | Chuyển động riêng của art |
+| `<parts art>/rig/motions/` | Chuyển động riêng của art (`rig_animate` dùng) |
+| `<parts art>/rig/.blender-open.json` | Blender đang mở rig (do `rig_open` ghi; không đưa vào git) |
+| `<art>/preview.png`, `preview.json` | Dải frame xem trước cho Launcher (không đưa vào git) |
 | `assets/rig/templates/` | Template rig |
-| `assets/rig/motions/` | Thư viện chuyển động |
+| `assets/rig/motions/` | Chuyển động mẫu cho AI |
 | `integrations/blender/squarel_rig/` | Mã Python chạy trong Blender (GPL-3.0-or-later) |

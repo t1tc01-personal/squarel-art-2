@@ -230,3 +230,21 @@ describe('createBlenderRunner.openGui', () => {
     ])
   })
 })
+
+describe('findBlender on Steam', () => {
+  it('falls back to the Steam copy when Program Files has none', () => {
+    t = tempDir()
+    const dir = join(t.dir, 'Steam', 'steamapps', 'common', 'Blender')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'blender.exe'), '')
+    expect(findBlender({}, { programFiles: [t.dir] })).toBe(join(dir, 'blender.exe'))
+  })
+  it('prefers a Program Files Blender over Steam', () => {
+    t = tempDir()
+    const dir = join(t.dir, 'Steam', 'steamapps', 'common', 'Blender')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'blender.exe'), '')
+    const pf = exeIn(t.dir, '4.5')
+    expect(findBlender({}, { programFiles: [t.dir] })).toBe(pf)
+  })
+})

@@ -2,7 +2,7 @@
 
 > File này được sinh bởi `pnpm docs:tools` từ schema zod trong `src/tools`. Đừng sửa tay.
 
-Tổng cộng **49 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
+Tổng cộng **50 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
 
 ## `art_list` — List arts
 
@@ -548,6 +548,15 @@ Write a motion for this art's rig from the user's request (every motion rig_anim
 | `prompt` | string |  | The user's request, stored with the motion |
 | `motion` | object |  |  |
 | `overwrite` | boolean |  | Replace a motion made by hand with the same id |
+
+## `rig_open` — Open the rig in Blender
+
+Open this art's rig.blend in the Blender window (a sprites art opens its parts rig), optionally on one animation, to pose by hand. Saving in Blender re-renders the sprites; while it is open, rig changes from Squarel that would save rig.blend are refused.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
+| `animation` | string |  | Animation to show (default: whatever the file had) |
 
 ## `rig_templates` — List rig templates
 

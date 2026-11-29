@@ -20,7 +20,7 @@ const parseVersion = (s: string): number[] | undefined => {
 }
 const cmp = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1]
 
-/** BLENDER_PATH when it exists, else the newest Blender ≥ 4.2 under Program Files. */
+/** BLENDER_PATH when it exists, else the newest Blender ≥ 4.2 under Program Files, else a Steam copy. */
 export function findBlender(
   cfg: { blenderPath?: string },
   o: { programFiles?: string[] } = {},
@@ -39,10 +39,16 @@ export function findBlender(
       if (!best || cmp(v, best.v) > 0) best = { exe, v }
     }
   }
-  return best?.exe
+  if (best) return best.exe
+  // Steam installs have no version in the path: blender:check verifies it.
+  for (const root of roots) {
+    const steam = root && join(root, 'Steam', 'steamapps', 'common', 'Blender', 'blender.exe')
+    if (steam && existsSync(steam)) return steam
+  }
+  return undefined
 }
 
-const defaultExec: ExecFn = (file, args, o) =>
+export const defaultExec: ExecFn = (file, args, o) =>
   new Promise((resolve, reject) => {
     execFile(file, args, { ...o, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(Object.assign(err, { stdout, stderr }))

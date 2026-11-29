@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { checkBlender } from '../scripts/blender-check.ts'
 import { exportMotion } from '../scripts/rig-export-motion.ts'
 import { previewMotion } from '../scripts/rig-preview.ts'
+import type { ExecFn } from '../src/rig/blender.ts'
 import { MotionSchema, type RigJob, type RigRunner } from '../src/shared/rig.ts'
 import { RIG_ASSETS } from '../src/tools/rig-assets.ts'
 import { createFakeRigRunner } from './fakes/fake-rig-runner.ts'
@@ -71,5 +73,30 @@ describe('rig:export-motion', () => {
     expect(m).toMatchObject({ id: 'zz-export', template: 'humanoid-side', fps: 12, length: 8 })
     expect(m.reviewed).toBeUndefined()
     expect(jobs[0]).toMatchObject({ canvas: 72, root: [36, 36], exportMotion: { action: 'run' } })
+  })
+})
+
+describe('blender:check', () => {
+  const printing =
+    (stdout: string): ExecFn =>
+    async () => ({ stdout, stderr: '' })
+  it('passes for Blender 4.2 or newer and names the path', async () => {
+    const r = await checkBlender({
+      exe: 'C:/B/blender.exe',
+      exec: printing('Blender 4.5.1 LTS\nbuild date: x'),
+    })
+    expect(r).toEqual({ ok: true, text: 'Blender 4.5.1 at C:/B/blender.exe' })
+  })
+  it('fails for an older Blender, saying what is needed', async () => {
+    const r = await checkBlender({ exe: 'b', exec: printing('Blender 4.1.0') })
+    expect(r.ok).toBe(false)
+    expect(r.text).toContain('4.2')
+  })
+  it('fails when there is no Blender or it does not run', async () => {
+    expect((await checkBlender({ exe: undefined })).ok).toBe(false)
+    const broken: ExecFn = async () => {
+      throw new Error('spawn failed')
+    }
+    expect(await checkBlender({ exe: 'b', exec: broken })).toMatchObject({ ok: false })
   })
 })
