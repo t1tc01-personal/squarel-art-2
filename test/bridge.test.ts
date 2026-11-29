@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,7 +7,7 @@ import { ProjectDirectory } from '../src/bridge/projects.ts'
 import type { ServerMessage } from '../src/bridge/protocol.ts'
 import { openViaBridge } from '../src/bridge/remote.ts'
 import { BridgeServer, isLocalClientOrigin } from '../src/bridge/server.ts'
-import { celKey, deserializeDoc, serializeDoc } from '../src/core/index.ts'
+import { addFrame, celKey, deserializeDoc, serializeDoc } from '../src/core/index.ts'
 import { silentLogger } from '../src/log.ts'
 import { MockProvider } from '../src/providers/mock.ts'
 import { artRef } from '../src/shared/ref.ts'
@@ -487,6 +487,33 @@ describe('bridge', () => {
     } finally {
       for (const sock of held) sock.destroy()
       await new Promise((r) => srv.close(r))
+    }
+  })
+})
+
+describe('bridge previews', () => {
+  it('writes the missing preview of an animated art when it starts', async () => {
+    const raw = new Store(join(home, 'squarel_art'), { hooks: false })
+    const doc = deserializeDoc(serializeDoc((await ctx.arts!.readHead('bridge')).doc))
+    addFrame(doc, { copyFromId: doc.frames[0].id })
+    await raw.createProject({ name: 'Old anim', doc, source: 'claude' })
+    const preview = join(home, 'squarel_art', 'old-anim', 'preview.json')
+    expect(existsSync(preview)).toBe(false)
+    const base = await createToolContext({
+      config: { dataDir: t.dir, imageProvider: 'mock', asepritePath: undefined },
+      providers: { mock: new MockProvider() },
+      log: silentLogger,
+    })
+    const second = new BridgeServer(base, {
+      port: 0,
+      projects: new ProjectDirectory({ dataDir: t.dir, log: silentLogger }),
+    })
+    expect(await second.start()).toBe(true)
+    try {
+      await until(() => existsSync(preview), 5000, 'preview.json')
+      expect(JSON.parse(readFileSync(preview, 'utf8')).frames).toHaveLength(2)
+    } finally {
+      await second.stop()
     }
   })
 })

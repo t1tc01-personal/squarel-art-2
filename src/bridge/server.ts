@@ -130,6 +130,7 @@ export class BridgeServer implements EditorHost {
             this.ctx.log.warn('bridge file watching failed to start', { error: String(e) }),
           )
         this.ctx.log.info('bridge listening', { port: this.port })
+        void this.backfillPreviews()
         resolve(true)
       })
     })
@@ -178,6 +179,25 @@ export class BridgeServer implements EditorHost {
     const p = await this.projects.get(r.project)
     this.watchRoot(p.home) // its squarel_art/ may have appeared since the last scan
     return { p, art: r.art }
+  }
+
+  /** Write preview.png/json for animated arts committed before previews existed (or by a store without hooks). */
+  private async backfillPreviews(): Promise<void> {
+    try {
+      for (const p of await this.projects.list())
+        for (const a of await p.store.listProjects().catch(() => [])) {
+          try {
+            const file = p.store.projectPath(a.slug, 'preview.json')
+            const old = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { head?: string }) : {}
+            if (old.head === a.head) continue
+            await p.store.writePreview(a.slug, a.head, await p.store.readVersion(a.slug, a.head))
+          } catch (e) {
+            this.ctx.log.warn('preview backfill failed', { project: p.id, art: a.slug, error: String(e) })
+          }
+        }
+    } catch (e) {
+      this.ctx.log.warn('preview backfill failed', { error: String(e) })
+    }
   }
 
   /** Every art of every known project. A project whose art folder cannot be read is skipped. */

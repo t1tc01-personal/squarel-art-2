@@ -2,8 +2,9 @@ import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { decode } from 'fast-png'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { celKey, createDoc } from '../src/core/index.ts'
+import { addFrame, celKey, createDoc, removeFrame } from '../src/core/index.ts'
 import { ConflictError, Store, slugify } from '../src/store/store.ts'
 import { ART_GITIGNORE, catalogPath, type Workspace } from '../src/store/workspace.ts'
 import { celOf, spriteDoc, tempDir } from './helpers.ts'
@@ -143,7 +144,7 @@ describe('store', () => {
     await new Store(fresh, { project: ws, hooks: false }).init()
     expect(readFileSync(join(fresh, '.gitignore'), 'utf8')).toBe(ART_GITIGNORE)
     expect(ART_GITIGNORE).toBe(
-      '*/.lock\n*.tmp\n*/.work-*.json\n*/proposals/\n*/exports/\n*/work.aseprite\n*/thumb.png\n.*.importing/\n*/rig/history/\n*/rig/renders/\n',
+      '*/.lock\n*.tmp\n*/.work-*.json\n*/proposals/\n*/exports/\n*/work.aseprite\n*/thumb.png\n.*.importing/\n*/rig/history/\n*/rig/renders/\n*/preview.png\n*/preview.json\n*/rig/*.blend1\n*/rig/.blender-open.json\n*/rig/.last-write.json\n',
     )
   })
 
@@ -206,5 +207,59 @@ describe('store', () => {
     const md = readFileSync(catalogPath(t.dir), 'utf8')
     expect(md).toContain('## Knight')
     expect(md).toContain('`knight`')
+  })
+})
+
+describe('preview strip', () => {
+  function animated(frames: number) {
+    const doc = spriteDoc()
+    for (let i = 1; i < frames; i++) addFrame(doc, { durationMs: 100 + i * 10, copyFromId: doc.frames[0].id })
+    doc.meta.tags = [{ name: 'run', from: 0, to: frames - 1 }]
+    return doc
+  }
+  const previewJson = (slug: string) =>
+    JSON.parse(readFileSync(store.projectPath(slug, 'preview.json'), 'utf8'))
+
+  it('writes the frames side by side with their timing and tags', async () => {
+    const p = await store.createProject({ name: 'Runner', doc: animated(3), source: 'claude' })
+    const png = decode(readFileSync(store.projectPath(p.slug, 'preview.png')))
+    expect([png.width, png.height]).toEqual([24, 8])
+    const info = previewJson(p.slug)
+    expect(info.head).toBe('v000001')
+    expect([info.frameW, info.frameH]).toEqual([8, 8])
+    expect(info.frames.map((f: { x: number }) => f.x)).toEqual([0, 8, 16])
+    expect(info.frames[1].durationMs).toBe(110)
+    expect(info.tags).toEqual([{ name: 'run', from: 0, to: 2 }])
+    expect(info.rig).toBeUndefined()
+  })
+
+  it('writes nothing for one frame, and removes the preview when an art drops to one frame', async () => {
+    const one = await store.createProject({ name: 'Still', doc: spriteDoc(), source: 'claude' })
+    expect(existsSync(store.projectPath(one.slug, 'preview.json'))).toBe(false)
+    const p = await store.createProject({ name: 'Runner', doc: animated(3), source: 'claude' })
+    await store.withHead(p.slug, 'claude', 'trim', (doc) => {
+      for (const f of doc.frames.slice(1)) removeFrame(doc, f.id)
+      doc.meta.tags = []
+    })
+    expect(existsSync(store.projectPath(p.slug, 'preview.json'))).toBe(false)
+    expect(existsSync(store.projectPath(p.slug, 'preview.png'))).toBe(false)
+  })
+
+  it('links a sprites art back to its parts art', async () => {
+    const doc = animated(2)
+    doc.meta.rig = { parts: 'knight', pivot: [4, 7] }
+    const p = await store.createProject({ name: 'Knight sprites', doc, source: 'blender' })
+    expect(previewJson(p.slug).rig).toEqual({ parts: 'knight' })
+  })
+
+  it('keeps preview files out of git', () => {
+    for (const line of [
+      '*/preview.png',
+      '*/preview.json',
+      '*/rig/*.blend1',
+      '*/rig/.blender-open.json',
+      '*/rig/.last-write.json',
+    ])
+      expect(ART_GITIGNORE.split('\n')).toContain(line)
   })
 })

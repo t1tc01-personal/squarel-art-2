@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, join, resolve, sep } from 'node:path'
 import { gunzipSync, gzipSync } from 'fflate'
 import { deserializeDoc, serializeDoc } from '../core/codec.ts'
@@ -44,6 +44,48 @@ export function renderThumb(doc: PixelDoc, maxSide = THUMB_MAX_SIDE): Uint8Array
     }
   }
   return encodePng({ data, width: w, height: h })
+}
+
+export const PREVIEW_MAX_BYTES = 1024 * 1024
+
+/** preview.json beside preview.png: where each frame sits in the strip, its timing, and the art's tags. */
+export interface PreviewInfo {
+  head: string
+  frameW: number
+  frameH: number
+  frames: { x: number; durationMs: number }[]
+  tags: { name: string; from: number; to: number }[]
+  truncated?: boolean
+  rig?: { parts: string }
+}
+
+/** Every frame at native size, left to right; frames are dropped from the end to stay under 1 MB. */
+export function renderPreview(
+  doc: PixelDoc,
+  head: string,
+): { png: Uint8Array; info: PreviewInfo } | undefined {
+  if (doc.frames.length < 2) return undefined
+  const { width: w, height: h } = doc
+  const pixels = doc.frames.map((f) => composeFrame(doc, f.id))
+  for (let n = doc.frames.length; n >= 1; n--) {
+    const data = new Uint8ClampedArray(n * w * h * 4)
+    for (let i = 0; i < n; i++)
+      for (let y = 0; y < h; y++)
+        data.set(pixels[i].subarray(y * w * 4, (y + 1) * w * 4), (y * n * w + i * w) * 4)
+    const png = encodePng({ data, width: n * w, height: h })
+    if (png.length > PREVIEW_MAX_BYTES && n > 1) continue
+    const info: PreviewInfo = {
+      head,
+      frameW: w,
+      frameH: h,
+      frames: doc.frames.slice(0, n).map((f, i) => ({ x: i * w, durationMs: f.durationMs })),
+      tags: (doc.meta.tags ?? []).map(({ name, from, to }) => ({ name, from, to })),
+    }
+    if (n < doc.frames.length) info.truncated = true
+    if (doc.meta.rig) info.rig = { parts: doc.meta.rig.parts }
+    return { png, info }
+  }
+  return undefined
 }
 
 export interface VersionInfo {
@@ -109,6 +151,7 @@ export class Store {
     this.readOnly = o.readOnly
     if (o.hooks !== false) {
       this.onCommit(({ slug, doc }) => this.writeThumb(slug, doc))
+      this.onCommit(({ slug, versionId, doc }) => this.writePreview(slug, versionId, doc))
       const project = o.project
       if (project) this.onCommit(() => writeCatalog(this, project, this.log))
     }
@@ -142,6 +185,24 @@ export class Store {
     const p = this.projectPath(slug, 'thumb.png')
     await writeAtomic(p, renderThumb(doc))
     return p
+  }
+
+  /** <root>/<slug>/preview.png + preview.json for animated arts; removed when the art has one frame. */
+  async writePreview(slug: string, versionId: string, doc: PixelDoc): Promise<boolean> {
+    const png = this.projectPath(slug, 'preview.png')
+    const json = this.projectPath(slug, 'preview.json')
+    const r = renderPreview(doc, versionId)
+    if (!r) {
+      await Promise.all([rm(png, { force: true }), rm(json, { force: true })])
+      return false
+    }
+    await writeAtomic(png, r.png)
+    await writeAtomic(
+      json,
+      `${JSON.stringify(r.info)}
+`,
+    )
+    return true
   }
 
   projectDir(slug: string): string {

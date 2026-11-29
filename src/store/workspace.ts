@@ -31,6 +31,11 @@ export const ART_GITIGNORE = `*/.lock
 .*.importing/
 */rig/history/
 */rig/renders/
+*/preview.png
+*/preview.json
+*/rig/*.blend1
+*/rig/.blender-open.json
+*/rig/.last-write.json
 `
 
 export type WorkspaceDefaults = {
