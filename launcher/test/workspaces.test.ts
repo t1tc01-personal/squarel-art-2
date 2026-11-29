@@ -35,6 +35,7 @@ import {
   recentArts,
   removeWorkspace,
   renderAgentsBlock,
+  rigSummary,
   sessionTitle,
   slugify,
   updateWorkspace,
@@ -1001,5 +1002,54 @@ describe('links (real temp folders)', () => {
     expect(lstatSync(join(folder, 'AGENTS.md')).isSymbolicLink()).toBe(true)
     expect(existsSync(join(folder, '.squarel'))).toBe(false)
     expect(existsSync(join(folder, 'CLAUDE.md'))).toBe(false)
+  })
+})
+
+describe('rigs across projects', () => {
+  const index = (id: string, folder: string) => ({
+    [`${DATA}\\workspaces\\${id}.json`]: json({
+      schema: 1,
+      id,
+      name: id,
+      folder,
+      createdAt: '2026-01-01T00:00:00Z',
+    }),
+  })
+  const rigFiles = (folder: string, slug: string, animations: number, at?: string) => ({
+    ...art(slug, '2026-11-20T00:00:00.000Z', folder),
+    [`${folder}\\squarel_art\\${slug}\\rig\\rig.json`]: json({
+      sprites: `${slug}-sprites`,
+      animations: Array.from({ length: animations }, (_, i) => ({ name: `a${i}`, motion: `a${i}` })),
+    }),
+    ...(at
+      ? {
+          [`${folder}\\squarel_art\\${slug}\\rig\\last-render.json`]: json({
+            versionId: 'v000009',
+            at,
+            frames: 40,
+            animations: [{ name: 'a0', frames: 40 }],
+            outlineGaps: 0,
+            warnings: [],
+          }),
+        }
+      : {}),
+  })
+
+  it('counts rigs and their animations and keeps the newest render', async () => {
+    const w = world({
+      ...index('game', 'D:\\g'),
+      ...index('sea', 'D:\\s'),
+      ...rigFiles('D:\\g', 'knight', 3, '2026-11-20T10:00:00.000Z'),
+      ...rigFiles('D:\\s', 'slime', 4, '2026-11-21T10:00:00.000Z'),
+      ...art('apple', '2026-11-20T00:00:00.000Z', 'D:\\g'),
+      ...art('broken', '2026-11-20T00:00:00.000Z', 'D:\\g'),
+      'D:\\g\\squarel_art\\broken\\rig\\rig.json': '{not json',
+    })
+    const r = await rigSummary(w.ctx)
+    expect(r.rigs.map((x) => [x.ref, x.animations]).sort()).toEqual([
+      ['game/knight', 3],
+      ['sea/slime', 4],
+    ])
+    expect(r.lastRender).toMatchObject({ ref: 'sea/slime', frames: 40, outlineGaps: 0, animations: 1 })
   })
 })

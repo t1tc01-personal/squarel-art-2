@@ -755,3 +755,22 @@ fieldset.chip-row {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Blender hero (pages/blender.tsx): dark workshop grid; a pale grid in the light scheme. */
+.blender-hero-bg {
+  fill: #101320;
+}
+.blender-hero-dot {
+  fill: #2a3048;
+}
+.blender-hero-ground {
+  fill: #3b4458;
+}
+@media (prefers-color-scheme: light) {
+  .blender-hero-bg {
+    fill: #e9ecf2;
+  }
+  .blender-hero-dot {
+    fill: #c9cfdb;
+  }
+}

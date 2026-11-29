@@ -18,6 +18,7 @@ export type {
   LogsQuery,
   LogsResult,
   RecentArt,
+  RigSummary,
   SquarelApi,
   StatePatch,
   UpdatesInfo,

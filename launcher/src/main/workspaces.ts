@@ -12,6 +12,7 @@ import { gunzipSync } from 'node:zlib'
 import {
   type ArtView,
   type RecentArt,
+  type RigSummary,
   WORKSPACE_ID,
   WORKSPACE_PALETTES,
   WORKSPACE_PURPOSES,
@@ -667,6 +668,70 @@ async function thumbIn(ctx: WorkspaceCtx, artsDir: string, slug: string): Promis
   } catch {
     return undefined
   }
+}
+
+/**
+ * A file inside one art's folder (`<artsDir>/<slug>/<rel>`): only when its real path stays inside that
+ * folder (no link out) and it is at most `max` bytes. Undefined on any problem.
+ */
+export async function readInArt(
+  ctx: WorkspaceCtx,
+  artsDir: string,
+  slug: string,
+  rel: string,
+  max: number,
+): Promise<Buffer | undefined> {
+  if (!SLUG.test(slug)) return undefined
+  try {
+    const dir = await ctx.d.fs.realpath(join(artsDir, slug))
+    const real = await ctx.d.fs.realpath(join(artsDir, slug, rel))
+    if (!within(dir, real) || samePath(dir, real)) return undefined
+    const st = await ctx.d.fs.stat(real)
+    if (!st.isFile() || st.size > max) return undefined
+    const buf = asBuffer(await ctx.d.fs.readFile(real))
+    return buf.length > max ? undefined : buf
+  } catch {
+    return undefined
+  }
+}
+
+/** A JSON file inside an art's folder (≤ 256 KB), or undefined when missing, too big or not JSON. */
+export async function readArtJson(
+  ctx: WorkspaceCtx,
+  artsDir: string,
+  slug: string,
+  rel: string,
+): Promise<unknown> {
+  const buf = await readInArt(ctx, artsDir, slug, rel, MAX_JSON)
+  if (!buf) return undefined
+  try {
+    return JSON.parse(buf.toString('utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+/** Every rig in every indexed project, and the newest render among them (Blender tab). */
+export async function rigSummary(ctx: WorkspaceCtx): Promise<RigSummary> {
+  const rigs: RigSummary['rigs'] = []
+  let lastRender: RigSummary['lastRender']
+  for (const { ref, entry, art } of await allArts(ctx)) {
+    const dir = artsDirOf(entry.folder)
+    const rig = await readArtJson(ctx, dir, art.slug, 'rig/rig.json')
+    if (!isRecord(rig) || !Array.isArray(rig.animations)) continue
+    rigs.push({ ref, name: art.name, animations: rig.animations.length })
+    const last = await readArtJson(ctx, dir, art.slug, 'rig/last-render.json')
+    if (!isRecord(last) || typeof last.at !== 'string' || (lastRender && lastRender.at >= last.at)) continue
+    lastRender = {
+      ref,
+      name: art.name,
+      at: last.at,
+      frames: typeof last.frames === 'number' ? last.frames : 0,
+      animations: Array.isArray(last.animations) ? last.animations.length : 0,
+      outlineGaps: typeof last.outlineGaps === 'number' ? last.outlineGaps : 0,
+    }
+  }
+  return lastRender ? { rigs, lastRender } : { rigs }
 }
 
 /** thumb.png of an art of a project folder: only a real path inside `<folder>/squarel_art`. */

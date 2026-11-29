@@ -16,6 +16,7 @@ import { RowCheck } from '../components/RowCheck'
 import { StatusPill } from '../components/StatusPill'
 import { SubTabs } from '../components/SubTabs'
 import { type IntegrationTab, useNav } from '../nav'
+import { BlenderCards, BlenderHero } from './blender'
 
 const TABS = [
   { id: 'overview', label: 'Tổng quan' },
@@ -142,7 +143,7 @@ function Overview({ c, checks, checked }: { c: ComponentView; checks: CheckResul
 
   return (
     <>
-      <Banner className="int-banner">
+      <Banner className="int-banner" art={c.id === 'blender' ? <BlenderHero /> : undefined}>
         {jobRunning ? (
           <span className="banner-pill">Đang {verb} · mở được khi xong</span>
         ) : connected ? (
@@ -180,54 +181,58 @@ function Overview({ c, checks, checked }: { c: ComponentView; checks: CheckResul
           )}
         </div>
       </Banner>
-      <div className="info-cards">
-        <InfoCard
-          testId="card-update"
-          icon="refresh"
-          caption="Cập nhật"
-          level={jobRunning ? 'running' : c.level}
-          levelLabel={jobRunning ? 'Đang chạy' : c.levelLabel}
-          title={`${c.name} ${(newer ? c.latest : c.version) ?? ''}`.trim()}
-          sub={
-            jobRunning
-              ? `Đang ${verb}, xem tiến trình phía trên`
-              : newer
-                ? `Đang dùng ${c.version ?? '–'}`
-                : c.latestError
-                  ? 'Không kiểm tra được bản mới'
-                  : c.version
-                    ? 'Đang dùng bản mới nhất'
-                    : undefined
-          }
-          action={
-            update && !jobRunning ? { label: update.label, onClick: () => void run(update) } : undefined
-          }
-        />
-        <InfoCard
-          testId="card-extension"
-          icon="plug"
-          caption="Extension"
-          {...(ext
-            ? { level: CHECK_LEVEL[ext.result], levelLabel: ext.result === 'pass' ? 'Mới nhất' : 'Cần cài' }
-            : {})}
-          title={ext ? ext.detail : checked ? 'Không có extension' : 'Chưa kiểm tra'}
-          sub={ext ? ext.description : checked ? undefined : 'Kết quả có sau lần health check đầu tiên'}
-          action={
-            ext?.fix ? { label: ext.fix.label, onClick: () => ext.fix && void run(ext.fix) } : undefined
-          }
-        />
-        {/* Ruling: counting today's editor/claude versions means reading every project's history;
+      {c.id === 'blender' ? (
+        <BlenderCards c={c} checks={checks} />
+      ) : (
+        <div className="info-cards">
+          <InfoCard
+            testId="card-update"
+            icon="refresh"
+            caption="Cập nhật"
+            level={jobRunning ? 'running' : c.level}
+            levelLabel={jobRunning ? 'Đang chạy' : c.levelLabel}
+            title={`${c.name} ${(newer ? c.latest : c.version) ?? ''}`.trim()}
+            sub={
+              jobRunning
+                ? `Đang ${verb}, xem tiến trình phía trên`
+                : newer
+                  ? `Đang dùng ${c.version ?? '–'}`
+                  : c.latestError
+                    ? 'Không kiểm tra được bản mới'
+                    : c.version
+                      ? 'Đang dùng bản mới nhất'
+                      : undefined
+            }
+            action={
+              update && !jobRunning ? { label: update.label, onClick: () => void run(update) } : undefined
+            }
+          />
+          <InfoCard
+            testId="card-extension"
+            icon="plug"
+            caption="Extension"
+            {...(ext
+              ? { level: CHECK_LEVEL[ext.result], levelLabel: ext.result === 'pass' ? 'Mới nhất' : 'Cần cài' }
+              : {})}
+            title={ext ? ext.detail : checked ? 'Không có extension' : 'Chưa kiểm tra'}
+            sub={ext ? ext.description : checked ? undefined : 'Kết quả có sau lần health check đầu tiên'}
+            action={
+              ext?.fix ? { label: ext.fix.label, onClick: () => ext.fix && void run(ext.fix) } : undefined
+            }
+          />
+          {/* Ruling: counting today's editor/claude versions means reading every project's history;
             the card shows the live bridge connection instead (recorded in the task report). */}
-        <InfoCard
-          testId="card-activity"
-          icon="sparkle"
-          caption="Hôm nay"
-          level={connected ? 'ok' : 'idle'}
-          levelLabel={connected ? 'Đang kết nối' : 'Không kết nối'}
-          title={connected ? 'Đang kết nối' : 'Không kết nối'}
-          sub={connected ? tool.subtitle : 'Mở công cụ để đồng bộ với Claude'}
-        />
-      </div>
+          <InfoCard
+            testId="card-activity"
+            icon="sparkle"
+            caption="Hôm nay"
+            level={connected ? 'ok' : 'idle'}
+            levelLabel={connected ? 'Đang kết nối' : 'Không kết nối'}
+            title={connected ? 'Đang kết nối' : 'Không kết nối'}
+            sub={connected ? tool.subtitle : 'Mở công cụ để đồng bộ với Claude'}
+          />
+        </div>
+      )}
       {picking && (
         <ProjectPicker
           onClose={() => setPicking(null)}
@@ -338,6 +343,10 @@ function SettingsTab({ c }: { c: ComponentView }) {
   )
 }
 
+/** An integration without an update action or a "latest" source (Blender) has nothing to show there. */
+const hasUpdates = (c: ComponentView) =>
+  c.actions.some((a) => a.kind === 'update') || c.latest !== undefined || c.latestError !== undefined
+
 export function Integration({ id, tab }: { id: string; tab: IntegrationTab }) {
   const { components, checks } = useData()
   const { go } = useNav()
@@ -352,7 +361,7 @@ export function Integration({ id, tab }: { id: string; tab: IntegrationTab }) {
           <h1 className="page-title">{c?.name ?? id}</h1>
         </div>
         <SubTabs
-          tabs={TABS}
+          tabs={c && !hasUpdates(c) ? TABS.filter((t) => t.id !== 'updates') : TABS}
           active={tab}
           badges={c?.level === 'warn' ? ['updates'] : []}
           onSelect={(t) => go({ integration: id, tab: t })}

@@ -379,6 +379,22 @@ export const artViewSchema = z.object({
 })
 export type ArtView = z.infer<typeof artViewSchema>
 
+/** Rigs of every project and the newest render among them (Blender tab cards). */
+export const rigSummarySchema = z.object({
+  rigs: z.array(z.object({ ref: str(140), name: str(300), animations: z.number().int().min(0) })).max(2000),
+  lastRender: z
+    .object({
+      ref: str(140),
+      name: str(300),
+      at: str(40),
+      frames: z.number().int().min(0),
+      animations: z.number().int().min(0),
+      outlineGaps: z.number().int().min(0),
+    })
+    .optional(),
+})
+export type RigSummary = z.infer<typeof rigSummarySchema>
+
 /** `missing`: the folder (or its .squarel/project.json) is gone; `broken`: project.json is unreadable. */
 const workspaceStatus = z.enum(['ok', 'missing', 'broken'])
 
@@ -455,6 +471,7 @@ export const CHANNELS = {
   },
   'shell:reveal': { input: z.strictObject({ path: z.string().min(1).max(32_767) }), output: none },
   'arts:recent': { input: none, output: z.array(recentArtSchema).max(3) },
+  'rigs:summary': { input: none, output: rigSummarySchema },
   'logs:read': { input: logsQuerySchema, output: logsResultSchema },
   /** Main redacts the text again before it reaches the clipboard. */
   'clipboard:write': { input: z.strictObject({ text: z.string().max(1_000_000) }), output: none },
@@ -529,6 +546,7 @@ export interface SquarelApi {
   pickFile(input: { filters: FileFilter[] }): Promise<string | null>
   reveal(input: { path: string }): Promise<void>
   recentArts(): Promise<RecentArt[]>
+  rigSummary(): Promise<RigSummary>
   readLogs(query: LogsQuery): Promise<LogsResult>
   writeClipboard(input: { text: string }): Promise<void>
   openLicense(): Promise<void>

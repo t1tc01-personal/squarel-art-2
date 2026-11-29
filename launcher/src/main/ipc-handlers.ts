@@ -61,6 +61,7 @@ import {
   openClaude,
   recentArts,
   removeWorkspace,
+  rigSummary,
   updateWorkspace,
   type WorkspaceCtx,
   WorkspaceError,
@@ -723,6 +724,7 @@ export function createIpcHandlers(ctx: IpcContext): IpcHandlers {
       return undefined
     },
     'arts:recent': async () => recentArts(await wsCtx(), 3),
+    'rigs:summary': async () => rigSummary(await wsCtx()),
     'logs:read': async (query) => {
       const s = await getState()
       const env = await readEnv(s)

@@ -77,59 +77,70 @@ function Sprite({ rows, x, y, color }: { rows: readonly string[]; x: number; y: 
   )
 }
 
-export function Banner({ children, className }: { children?: ReactNode; className?: string }) {
+export function Banner({
+  children,
+  className,
+  art,
+}: {
+  children?: ReactNode
+  className?: string
+  /** Replaces the night/day landscape (an svg with class banner-art). */
+  art?: ReactNode
+}) {
   return (
     <section className={`banner${className ? ` ${className}` : ''}`}>
-      <svg
-        className="banner-art"
-        viewBox={`0 0 ${W} ${H}`}
-        preserveAspectRatio="xMidYMid slice"
-        shapeRendering="crispEdges"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <linearGradient id="banner-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#1C2B54" />
-            <stop offset="1" stopColor="#0D0F1C" />
-          </linearGradient>
-          <linearGradient id="banner-sky-day" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#7CC4FB" />
-            <stop offset="1" stopColor="#D3ECFF" />
-          </linearGradient>
-        </defs>
-        <g className="banner-night">
-          <rect width={W} height={H} fill="url(#banner-sky)" />
-          {STARS.map((s) => (
-            <rect
-              key={`${s.x}-${s.y}`}
-              x={s.x}
-              y={s.y}
-              width={s.big ? 1 : 0.5}
-              height={s.big ? 1 : 0.5}
-              fill="#FFF1E8"
-              opacity={s.big ? 0.85 : 0.55}
+      {art ?? (
+        <svg
+          className="banner-art"
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id="banner-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#1C2B54" />
+              <stop offset="1" stopColor="#0D0F1C" />
+            </linearGradient>
+            <linearGradient id="banner-sky-day" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#7CC4FB" />
+              <stop offset="1" stopColor="#D3ECFF" />
+            </linearGradient>
+          </defs>
+          <g className="banner-night">
+            <rect width={W} height={H} fill="url(#banner-sky)" />
+            {STARS.map((s) => (
+              <rect
+                key={`${s.x}-${s.y}`}
+                x={s.x}
+                y={s.y}
+                width={s.big ? 1 : 0.5}
+                height={s.big ? 1 : 0.5}
+                fill="#FFF1E8"
+                opacity={s.big ? 0.85 : 0.55}
+              />
+            ))}
+            <Sprite rows={MOON} x={86} y={5} color="#FFEC27" />
+            <Hills colors={NIGHT_HILLS} />
+          </g>
+          <g className="banner-day">
+            <rect width={W} height={H} fill="url(#banner-sky-day)" />
+            {CLOUDS.map((c) => (
+              <Sprite key={`${c.x}-${c.y}`} rows={CLOUD} x={c.x} y={c.y} color="#FFFFFF" />
+            ))}
+            <Sprite rows={SUN} x={86} y={5} color="#FFA300" />
+            <Sprite
+              rows={['.####.', '######', '######', '######', '######', '.####.']}
+              x={87}
+              y={6}
+              color="#FFEC27"
             />
-          ))}
-          <Sprite rows={MOON} x={86} y={5} color="#FFEC27" />
-          <Hills colors={NIGHT_HILLS} />
-        </g>
-        <g className="banner-day">
-          <rect width={W} height={H} fill="url(#banner-sky-day)" />
-          {CLOUDS.map((c) => (
-            <Sprite key={`${c.x}-${c.y}`} rows={CLOUD} x={c.x} y={c.y} color="#FFFFFF" />
-          ))}
-          <Sprite rows={SUN} x={86} y={5} color="#FFA300" />
-          <Sprite
-            rows={['.####.', '######', '######', '######', '######', '.####.']}
-            x={87}
-            y={6}
-            color="#FFEC27"
-          />
-          <Hills colors={DAY_HILLS} />
-        </g>
-        <Sprite rows={KNIGHT} x={76} y={22} color="#29ADFF" />
-      </svg>
+            <Hills colors={DAY_HILLS} />
+          </g>
+          <Sprite rows={KNIGHT} x={76} y={22} color="#29ADFF" />
+        </svg>
+      )}
       <div className="banner-body">{children}</div>
     </section>
   )

@@ -33,6 +33,7 @@ const api: SquarelApi = {
   pickFile: (input) => call('dialog:pickFile', input),
   reveal: (input) => call('shell:reveal', input),
   recentArts: () => call('arts:recent'),
+  rigSummary: () => call('rigs:summary'),
   readLogs: (query) => call('logs:read', query),
   writeClipboard: (input) => call('clipboard:write', input),
   openLicense: () => call('license:open'),
