@@ -267,7 +267,7 @@ export const rigTools: ToolDef<any>[] = [
     name: 'rig_animate',
     title: 'Animate the rig',
     description:
-      'Add motions from the library (rig_motions) to the rig, change their speed/amplitude, or remove animations; then re-render the sprites. Animations edited by hand in Blender are protected unless overwrite is true.',
+      'Add motions written for this art (rig_motion_write; listed by rig_motions) to the rig, change their speed/amplitude, or remove animations; then re-render the sprites. Animations edited by hand in Blender are protected unless overwrite is true.',
     input: z.object({
       art: artArg,
       add: z
@@ -321,8 +321,11 @@ export const rigTools: ToolDef<any>[] = [
         const motionOf = (id: string): Motion => {
           const item = findMotion(spec.template, id, extra)
           if (!item) throw new ToolError('NOT_FOUND', `motion "${id}" not found (see rig_motions)`)
-          if (item.source === 'library' && !item.motion.reviewed)
-            throw new ToolError('INVALID', `motion ${id} is a draft: review it with pnpm rig:preview ${id}`)
+          if (item.source === 'library')
+            throw new ToolError(
+              'INVALID',
+              `"${id}" is an example motion: write it for this art with rig_motion_write (example: "${id}")`,
+            )
           return item.motion
         }
         const resolve = (m: Motion, a: Pick<RigAnimation, 'name' | 'speed' | 'amplitude'>) => {
@@ -387,7 +390,7 @@ export const rigTools: ToolDef<any>[] = [
     name: 'rig_motions',
     title: 'List rig motions',
     description:
-      "List reviewed library motions and the art's own motions (rig/motions/*.json) for a rig template.",
+      "List this art's own motions (rig/motions/*.json, usable with rig_animate) and the example motions (read them with rig_motion_write example) for a rig template.",
     input: z.object({ template: z.string().optional(), art: artArg }),
     annotations: { readOnly: true },
     async handler(ctx, i) {
@@ -400,12 +403,13 @@ export const rigTools: ToolDef<any>[] = [
       }
       template ??= 'humanoid-side'
       loadTemplate(template)
-      const items = listMotions(template, dirs).filter((m) => m.source === 'project' || m.motion.reviewed)
-      if (!items.length) return { text: `No motions for ${template} yet.` }
-      const lines = items.map(
-        ({ motion: m }) =>
-          `${m.id}: ${m.description} (${m.length} frames @${m.fps} fps${m.loop ? ', loop' : ''})`,
-      )
+      const items = listMotions(template, dirs)
+      const line = ({ motion: m }: (typeof items)[number]) =>
+        `${m.id}: ${m.description} (${m.length} frames @${m.fps} fps${m.loop ? ', loop' : ''})`
+      const own = items.filter((m) => m.source === 'project')
+      const examples = items.filter((m) => m.source === 'library')
+      const lines = own.length ? own.map(line) : [`No motions written for this art yet (${template}).`]
+      if (examples.length) lines.push('Examples (read with rig_motion_write example):', ...examples.map(line))
       return { text: lines.join('\n'), data: items.map((m) => ({ id: m.motion.id, source: m.source })) }
     },
   }),
@@ -413,7 +417,7 @@ export const rigTools: ToolDef<any>[] = [
     name: 'rig_motion_write',
     title: 'Write a rig motion',
     description:
-      "Write a new motion for this art's rig from the user's request (one the library lacks), or with `example` read a library motion to learn the format. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.",
+      "Write a motion for this art's rig from the user's request (every motion rig_animate uses comes from here), or with `example` read an example motion (walk, run, idle, jump, attack-slash, hurt) to learn the format; for a standard move, start from the example and adapt it. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.",
     input: z.object({
       art: artArg,
       example: z.string().optional().describe('Motion id to read as an example (library or this art)'),
@@ -454,9 +458,8 @@ export const rigTools: ToolDef<any>[] = [
           const known = listMotions(template, dirs).map((m) => m.motion.id)
           throw new ToolError('NOT_FOUND', `no motion "${i.example}"; known: ${known.join(', ')}`)
         }
-        const draft =
-          item.source === 'library' && !item.motion.reviewed ? '\n(library draft: not reviewed yet)' : ''
-        return { text: JSON.stringify(item.motion, null, 2) + draft, data: { id: item.motion.id } }
+        const note = item.source === 'library' ? '\n(example)' : ''
+        return { text: JSON.stringify(item.motion, null, 2) + note, data: { id: item.motion.id } }
       }
       const motion = i.motion!
       if (!i.prompt) throw new ToolError('INVALID', "motion needs prompt: the user's request")
@@ -488,8 +491,6 @@ export const rigTools: ToolDef<any>[] = [
         } catch (e) {
           throw new ToolError('INVALID', (e as Error).message)
         }
-        if (listMotions(template.id).some((x) => x.source === 'library' && x.motion.id === m.id))
-          throw new ToolError('CONFLICT', `motion id "${m.id}" is a library motion: choose another id`)
         const dir = projectMotionDirs(ctx, slug)[0]
         const file = join(dir, `${m.id}.json`)
         // rig_animate finds motions by id, so another file holding this id would shadow (or be shadowed by) this one.

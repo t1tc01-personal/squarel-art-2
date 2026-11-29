@@ -188,8 +188,6 @@ describe('rig_render', () => {
 
 describe('rig_animate, rig_motions, rig_templates', () => {
   const FIXTURES = join(import.meta.dirname, 'fixtures', 'rig', 'motions')
-  const DRAFT = join(RIG_ASSETS, 'motions', 'humanoid-side', 'zz-test-draft.json')
-  afterEach(() => rmSync(DRAFT, { force: true }))
 
   async function knight(): Promise<string> {
     const slug = await addArt('knight', knightDoc())
@@ -294,23 +292,17 @@ describe('rig_animate, rig_motions, rig_templates', () => {
     expect(readSpec(slug)).toMatchObject({ partsVersion: versionId, joints: spec.joints })
   })
 
-  it('refuses library drafts and hides them from rig_motions', async () => {
+  it('refuses library examples in rig_animate and lists them as examples', async () => {
     const slug = await knight()
-    const draft = JSON.parse(readFileSync(join(FIXTURES, 'run.json'), 'utf8'))
-    mkdirSync(join(DRAFT, '..'), { recursive: true })
-    writeFileSync(DRAFT, JSON.stringify({ ...draft, id: 'zz-test-draft' }))
-    await expect(
-      call('rig_animate', { art: slug, add: [{ motion: 'zz-test-draft' }] }),
-    ).rejects.toMatchObject({
+    await expect(call('rig_animate', { art: slug, add: [{ motion: 'walk' }] })).rejects.toMatchObject({
       code: 'INVALID',
-      message: expect.stringContaining(
-        'motion zz-test-draft is a draft: review it with pnpm rig:preview zz-test-draft',
-      ),
+      message: expect.stringContaining('rig_motion_write (example: "walk")'),
     })
     const r = await call('rig_motions', { art: slug })
-    expect(r.text).not.toContain('zz-test-draft')
     expect(r.text).toMatch(/^run: Spike run cycle, in place\. \(8 frames @12 fps, loop\)$/m)
-    expect(r.text).toMatch(/^attack: .*\(10 frames @12 fps\)$/m)
+    expect(r.text).toMatch(/^Examples \(read with rig_motion_write example\):/m)
+    expect(r.text).toMatch(/^walk: /m)
+    expect(r.text.indexOf('run:')).toBeLessThan(r.text.indexOf('Examples'))
   })
 
   it('serializes parallel calls on one rig: no animation is lost', async () => {
@@ -406,7 +398,7 @@ describe('rig_motion_write', () => {
     await expectCode(call('rig_motion_write', { art: slug, prompt: 'x', motion: bad }), 'INVALID')
     expect(existsSync(rigFile(slug, 'motions', 'wave.json'))).toBe(false)
   })
-  it('never replaces a hand-made motion without overwrite, nor shadows a library id', async () => {
+  it('never replaces a hand-made motion without overwrite; may reuse an example id', async () => {
     const slug = await rigged()
     mkdirSync(rigFile(slug, 'motions'), { recursive: true })
     writeFileSync(
@@ -415,10 +407,9 @@ describe('rig_motion_write', () => {
     )
     await expectCode(call('rig_motion_write', { art: slug, prompt: 'x', motion: wave }), 'CONFLICT')
     await call('rig_motion_write', { art: slug, prompt: 'x', motion: wave, overwrite: true })
-    await expectCode(
-      call('rig_motion_write', { art: slug, prompt: 'x', motion: { ...wave, id: 'walk' } }),
-      'CONFLICT',
-    )
+    // Library motions are only examples: an art may have its own walk.
+    await call('rig_motion_write', { art: slug, prompt: 'x', motion: { ...wave, id: 'walk' } })
+    expect(existsSync(rigFile(slug, 'motions', 'walk.json'))).toBe(true)
   })
   it('finds an existing motion by its id, not its file name', async () => {
     const slug = await rigged()
@@ -448,7 +439,8 @@ describe('rig_motion_write', () => {
   })
   it('returns a library example, and checks against the mannequin when the art has no rig', async () => {
     const ex = await call('rig_motion_write', { example: 'walk' })
-    expect(JSON.parse(ex.text.split('\n(library draft')[0]).id).toBe('walk')
+    expect(ex.text.endsWith('\n(example)')).toBe(true)
+    expect(JSON.parse(ex.text.split('\n(example)')[0]).id).toBe('walk')
     await expectCode(call('rig_motion_write', { example: 'nope' }), 'NOT_FOUND')
     const slug = await addArt('plain', knightDoc())
     const r = await call('rig_motion_write', { art: slug, prompt: 'x', motion: wave })

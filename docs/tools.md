@@ -515,7 +515,7 @@ Render every animation in the rig (including ones edited in Blender) into the sp
 
 ## `rig_animate` — Animate the rig
 
-Add motions from the library (rig_motions) to the rig, change their speed/amplitude, or remove animations; then re-render the sprites. Animations edited by hand in Blender are protected unless overwrite is true.
+Add motions written for this art (rig_motion_write; listed by rig_motions) to the rig, change their speed/amplitude, or remove animations; then re-render the sprites. Animations edited by hand in Blender are protected unless overwrite is true.
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
@@ -528,7 +528,7 @@ Add motions from the library (rig_motions) to the rig, change their speed/amplit
 
 ## `rig_motions` — List rig motions
 
-List reviewed library motions and the art's own motions (rig/motions/*.json) for a rig template.
+List this art's own motions (rig/motions/*.json, usable with rig_animate) and the example motions (read them with rig_motion_write example) for a rig template.
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
@@ -539,7 +539,7 @@ _chỉ đọc_
 
 ## `rig_motion_write` — Write a rig motion
 
-Write a new motion for this art's rig from the user's request (one the library lacks), or with `example` read a library motion to learn the format. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.
+Write a motion for this art's rig from the user's request (every motion rig_animate uses comes from here), or with `example` read an example motion (walk, run, idle, jump, attack-slash, hurt) to learn the format; for a standard move, start from the example and adapt it. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|

@@ -40,7 +40,8 @@ Mỗi bộ phận là một layer, đặt tên theo template. Xem danh sách b�
 |---|---|
 | `rig_templates` | Liệt kê template và tên layer cần có. |
 | `rig_create` | Dựng rig cho một parts art (hoặc tạo hình nộm). Ghi `rig/rig.json` và `rig/rig.blend`. Thêm `rebuild: true` để dựng lại từ đầu. |
-| `rig_motions` | Liệt kê chuyển động đã duyệt trong thư viện và chuyển động riêng của art (`rig/motions/*.json`). |
+| `rig_motion_write` | Claude soạn chuyển động theo lời bạn, kiểm tra và trả ảnh dáng; đọc chuyển động mẫu bằng `example`. |
+| `rig_motions` | Liệt kê chuyển động riêng của art (`rig/motions/*.json`) và các chuyển động mẫu. |
 | `rig_animate` | Thêm chuyển động (`add`), đổi tốc độ / biên độ (`set`), xoá (`remove`), rồi render lại. |
 | `rig_render` | Render mọi animation trong `rig.blend` vào sprite art, kể cả animation bạn tự làm trong Blender. |
 
@@ -83,41 +84,32 @@ Squarel chạy `blender -b --factory-startup [rig.blend] --python integrations/b
 
 Phần Python chỉ dựng scene, đặt key và render; mọi phép tính pixel và chuyển động nằm trong `src/core/rig/`.
 
-## Thư viện chuyển động và vòng duyệt
+## Chuyển động mẫu
 
-Chuyển động thư viện nằm ở `assets/rig/motions/<template>/<id>.json`: góc theo độ, **dương là xoay theo chiều kim đồng hồ** trên màn hình, nhân vật quay mặt sang phải, nhún (`bob`) tính bằng pixel nguyên.
+Squarel có 6 chuyển động mẫu ở `assets/rig/motions/<template>/<id>.json`: `idle`, `walk`, `run`, `jump`, `attack-slash`, `hurt`. Góc theo độ, **dương là xoay theo chiều kim đồng hồ** trên màn hình, nhân vật quay mặt sang phải, nhún (`bob`) tính bằng pixel nguyên.
 
-Chuyển động chưa có `reviewed` là **bản nháp**: `rig_motions` không liệt kê và `rig_animate` từ chối. Vòng duyệt:
+Đây là **ví dụ cho AI**, không dùng thẳng được: mọi chuyển động của một art đều đi qua `rig_motion_write` (xem mục dưới), kể cả "đi bộ" hay "chạy". Khi bạn bảo "cho nhân vật chạy", Claude đọc mẫu `run`, chỉnh theo yêu cầu và nhân vật của bạn, rồi ghi thành chuyển động riêng của art. Không có bước duyệt thư viện: bạn duyệt từng chuyển động khi Claude cho xem, và nhắn lại nếu chưa ưng.
 
-1. Claude soạn hoặc sửa file chuyển động.
-2. Xem trước bằng hiệp sĩ mẫu:
+Muốn xem một mẫu trên hiệp sĩ có sẵn:
 
-   ```powershell
-   pnpm rig:preview run
-   ```
+```powershell
+pnpm rig:preview run
+```
 
-   Lệnh in đường dẫn GIF, sprite sheet và `rig.blend`, kèm báo cáo.
-3. Nhận xét bằng lời để Claude sửa, hoặc tự sửa trong Blender, lưu, rồi đưa về file:
+Lệnh in đường dẫn GIF, sprite sheet và `rig.blend`, kèm báo cáo. Sửa mẫu trong Blender rồi đưa về file bằng `pnpm rig:export-motion <rig.blend> run run`.
 
-   ```powershell
-   pnpm rig:export-motion <rig.blend> run run
-   ```
-
-   File xuất ra mất `reviewed`, nên cần duyệt lại.
-4. Khi bạn đồng ý, Claude ghi `"reviewed": "<ngày>"` vào file.
-
-Chuyển động riêng của một art (`<parts art>/rig/motions/*.json`) luôn dùng được, không cần duyệt.
+Chuyển động riêng của một art (`<parts art>/rig/motions/*.json`) là thứ `rig_animate` dùng.
 
 ## Chuyển động mới theo yêu cầu
 
-Khi thư viện không có chuyển động bạn cần (vẫy tay, ngồi xuống, cúi chào…), cứ nói với Claude. Claude soạn chuyển động bằng tool `rig_motion_write`:
+Cứ nói với Claude chuyển động bạn cần (chạy, vẫy tay, ngồi xuống, cúi chào…). Claude soạn chuyển động bằng tool `rig_motion_write`:
 
 1. Claude có thể đọc một chuyển động mẫu (`example`) để học định dạng, rồi viết các khung hình chính.
 2. Tool kiểm tra trước khi lưu:
    - **Lỗi, không lưu:** khớp vượt giới hạn (gối gập ngược, khuỷu bẻ ngược…), một bộ phận quay quá 180° giữa hai key (kiểu "cối xay gió"), nhún quá 1/4 chiều cao.
    - **Cảnh báo, vẫn lưu:** chân lún xuống đất, cả hai chân rời đất quá 4 frame (trừ chuyển động nhảy), chân trượt khi có `rootMotion`, vòng lặp giật khi quay về đầu.
 3. Tool trả về ảnh dáng: từng frame vẽ bằng chính các bộ phận của nhân vật, frame có vấn đề viền đỏ. Claude xem ảnh, sửa tối đa 3 vòng.
-4. File nằm ở `<parts art>/rig/motions/<id>.json`, kèm `generated` ghi lại yêu cầu của bạn. Tool không ghi đè chuyển động bạn làm tay (trừ khi bật `overwrite`) và không cho trùng id với thư viện.
+4. File nằm ở `<parts art>/rig/motions/<id>.json`, kèm `generated` ghi lại yêu cầu của bạn. Tool không ghi đè chuyển động bạn làm tay (trừ khi bật `overwrite`).
 5. Claude cho bạn xem ảnh dáng và hỏi. Bạn đồng ý thì Claude gọi `rig_animate` để Blender dựng sprite thật.
 
 Giới hạn khớp nằm trong template (`limits` trong `assets/rig/templates/<template>/template.json`). Art chưa có rig vẫn soạn được: tool kiểm tra trên hình nộm 64 px, rồi nhắc chạy `rig_create` trước khi `rig_animate`.

@@ -10,7 +10,7 @@ import { SQUAREL_VERSION } from '../version.ts'
 export const SERVER_INSTRUCTIONS = `Squarel Art: pixel-art toolkit.
 Art lives inside a project folder (the user's "Dự án"). Workflow: art_list/art_open or art_create → canvas_view (look before and after changes) → edit → export.
 Prefer free deterministic tools (draw_pixels, recolor, add_outline, apply_palette, reduce_colors, remove_background, flip, scale, crop_to_content) over AI tools.
-For a motion the library lacks, write one with rig_motion_write.
+Rig motions come from the user's words: write each with rig_motion_write (example motions show the format).
 AI tools (generate_image, edit_image, animate) create PROPOSALS; show the numbered sheet and let the user pick, then accept_variant adds a new layer.
 Never pass confirm_cost: true unless the user approved the quoted price in this conversation.
 open_in_editor shows the art in Aseprite for hand drawing; edits sync back as new versions.
