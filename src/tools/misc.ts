@@ -4,10 +4,11 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { inboxDir } from '../config.ts'
 import { celKey } from '../core/codec.ts'
+import { normHex } from '../core/color.ts'
 import { addLayer, createDoc, docSummary, resolvePaletteInput } from '../core/doc.ts'
 import { findPreset, PRESETS } from '../core/export.ts'
 import { normalize } from '../core/normalize.ts'
-import { pasteIndexed } from '../core/ops.ts'
+import { darkestIndex, outlineIndexed, pasteIndexed } from '../core/ops.ts'
 import { decodePng, encodePng } from '../core/png.ts'
 import { renderRGBA } from '../core/preview.ts'
 import { artRef } from '../shared/ref.ts'
@@ -25,6 +26,8 @@ import {
   previewArg,
 } from './common.ts'
 import { defineTool, ToolError } from './types.ts'
+
+const colorHex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a color like #1a1c2c')
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tif', '.tiff'])
 
@@ -191,6 +194,12 @@ export const importTools = [
         .optional()
         .describe('Force a preset or color list'),
       remove_background: z.boolean().default(false),
+      outline: z
+        .union([z.boolean(), colorHex])
+        .optional()
+        .describe(
+          '1 px outline around the subject once the background is removed: true = the darkest color, or a "#rrggbb". Default: on when the background was removed.',
+        ),
       as_new_project: z.boolean().default(true),
       name: z.string().max(80).optional(),
       purpose: z
@@ -241,6 +250,23 @@ export const importTools = [
           removeBackground: i.remove_background,
         },
       )
+      let outlined = ''
+      const outline = i.outline ?? r.report.backgroundRemoved
+      if (outline && r.report.backgroundRemoved) {
+        let index = darkestIndex(r.palette)
+        if (typeof outline === 'string') {
+          const hex = normHex(outline)
+          index = r.palette.indexOf(hex)
+          if (index < 0) {
+            if (r.palette.length >= 256)
+              throw new ToolError('INVALID', 'palette is full: no room for the outline color')
+            r.palette.push(hex)
+            index = r.palette.length - 1
+          }
+        }
+        if (index > 0 && outlineIndexed(r.pixels, r.width, r.height, index) > 0)
+          outlined = ' with a 1 px outline'
+      }
       const img = { width: r.width, height: r.height, palette: r.palette, pixels: r.pixels }
       if (i.as_new_project) {
         const ws = await currentWorkspace(ctx)
@@ -262,7 +288,7 @@ export const importTools = [
         ctx.session.activeProject = info2.slug
         ctx.onCommit?.(info2.slug, info2.head)
         return {
-          text: `Created art "${info2.slug}" from ${basename(file)} (${r.report.colorCount} colors).\n${docSummary(doc)}`,
+          text: `Created art "${info2.slug}" from ${basename(file)} (${r.report.colorCount} colors${outlined}).\n${docSummary(doc)}`,
           images: preview(ctx, doc, i.preview),
         }
       }
@@ -276,7 +302,7 @@ export const importTools = [
             x: Math.floor((doc.width - img.width) / 2),
             y: Math.floor((doc.height - img.height) / 2),
           })
-          return `Added layer "Photo" (${r.report.colorCount} colors).`
+          return `Added layer "Photo" (${r.report.colorCount} colors${outlined}).`
         },
         { preview: i.preview },
       )

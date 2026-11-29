@@ -350,3 +350,39 @@ export function pasteIndexed(
 }
 
 export { celKey }
+
+/**
+ * Outer 1 px outline on an indexed image: every transparent pixel 4-adjacent to an opaque one becomes `index`.
+ * Returns how many pixels were drawn.
+ */
+export function outlineIndexed(pixels: Uint8Array, w: number, h: number, index: number): number {
+  const writes: number[] = []
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x
+      if (pixels[p]) continue
+      if (
+        (x > 0 && pixels[p - 1]) ||
+        (x < w - 1 && pixels[p + 1]) ||
+        (y > 0 && pixels[p - w]) ||
+        (y < h - 1 && pixels[p + w])
+      )
+        writes.push(p)
+    }
+  for (const p of writes) pixels[p] = index
+  return writes.length
+}
+
+/** Index of the darkest opaque palette color (OKLab lightness), or 0 when there is none. */
+export function darkestIndex(palette: string[]): number {
+  let best = 0
+  let bestL = Number.POSITIVE_INFINITY
+  palette.forEach((hex, i) => {
+    if (i === 0) return
+    const [r, g, b, a] = parseHex(hex)
+    if (a === 0) return
+    const L = rgbToOklab(r, g, b)[0]
+    if (L < bestL) [best, bestL] = [i, L]
+  })
+  return best
+}

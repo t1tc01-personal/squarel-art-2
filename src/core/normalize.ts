@@ -41,55 +41,216 @@ export interface NormalizeResult {
 }
 
 const EDGE_DE = 0.03
-const BG_DE = 0.06
+/** Neighbouring background pixels may differ by this much (OKLab): soft gradients and grain pass, hard edges stop. */
+const BG_STEP = 0.03
+/** …and stay this close to the backdrop's color range: the segment between the two most different border colors
+ * (light pink → dark pink). A fading backdrop passes; a subject of a nearby but different color (white fur) does not. */
+const BG_RANGE = 0.04
+/** Border pixels this close to the dominant border color start the border walk. */
+const BG_SEED = 0.06
+/** The background must cover at least this share of the border, or it is not a background (a sky, a wall). */
+const BG_BORDER_SHARE = 0.5
+/** After clearing, a pixel touching the cleared area within this of the backdrop range, and closer to it than to the
+ * subject pixel inside it, is fringe and goes too. */
+const BG_FRINGE = 0.25
+/** Opaque islands smaller than this share of the image (min 4 px) are specks and go too. */
+const BG_MIN_ISLAND = 0.003
+/** A background is plain: neighbouring pixels in it differ this little on average (textures differ more). */
+const BG_SMOOTH = 0.018
 
 function labAt(d: Uint8ClampedArray, i: number) {
   return rgbToOklab(d[i], d[i + 1], d[i + 2])
 }
 
+/**
+ * Clear a plain background, including soft gradients and photo grain.
+ * 1. Seeds: the dominant border color, extended along the border through small steps (a fading backdrop),
+ *    stopping where the subject touches the border.
+ * 2. Flood from every seed: each step changes color only a little and stays on the backdrop's color range.
+ * 3. Refuse when the region covers less than half of the border or is textured (landscapes, walls, foliage).
+ * 4–5. Then drop one ring of backdrop-colored fringe and small leftover specks.
+ * Returns whether anything was cleared.
+ */
 export function removeBackgroundRGBA(img: {
   data: Uint8ClampedArray
   width: number
   height: number
 }): boolean {
   const { data, width: w, height: h } = img
-  const counts = new Map<number, number>()
-  const borderIdx: number[] = []
-  for (let x = 0; x < w; x++) borderIdx.push(x, (h - 1) * w + x)
-  for (let y = 0; y < h; y++) borderIdx.push(y * w, y * w + w - 1)
-  for (const p of borderIdx) {
-    const i = p * 4
-    if (data[i + 3] === 0) continue
-    const key = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3)
-    counts.set(key, (counts.get(key) ?? 0) + 1)
+  // The border as one closed loop, so a walk can follow it.
+  const loop: number[] = []
+  for (let x = 0; x < w; x++) loop.push(x)
+  for (let y = 1; y < h; y++) loop.push(y * w + w - 1)
+  for (let x = w - 2; x >= 0; x--) loop.push((h - 1) * w + x)
+  for (let y = h - 2; y >= 1; y--) loop.push(y * w)
+  const opaque = (p: number) => data[p * 4 + 3] !== 0
+  const opaqueBorder = loop.filter(opaque)
+  if (opaqueBorder.length === 0) return false
+  const lab = new Map<number, ReturnType<typeof labAt>>()
+  const labOf = (p: number) => {
+    let v = lab.get(p)
+    if (!v) {
+      v = labAt(data, p * 4)
+      lab.set(p, v)
+    }
+    return v
   }
-  if (counts.size === 0) return false
-  const [bestKey, bestCount] = [...counts.entries()].reduce((a, b) => (b[1] > a[1] ? b : a))
-  if (bestCount < borderIdx.length * 0.3) return false // no dominant border color → probably not a flat background
-  const bg = rgbToOklab(((bestKey >> 10) & 31) * 8 + 4, ((bestKey >> 5) & 31) * 8 + 4, (bestKey & 31) * 8 + 4)
-  const thr = BG_DE * BG_DE
+  const near = (a: number, b: number, d: number) => labDist2(labOf(a), labOf(b)) <= d * d
+
+  // 1. Dominant border color: the border pixel with the most border pixels near it (sampled to stay fast).
+  const every = Math.max(1, Math.floor(opaqueBorder.length / 200))
+  const sample = opaqueBorder.filter((_, i) => i % every === 0)
+  let center = sample[0]
+  let best = -1
+  for (const p of sample) {
+    let n = 0
+    for (const q of sample) if (near(p, q, BG_SEED)) n++
+    if (n > best) [center, best] = [p, n]
+  }
+  const seed = new Uint8Array(w * h)
+  for (const p of opaqueBorder) if (near(p, center, BG_SEED)) seed[p] = 1
+  // Walk the loop both ways from seeds, through small steps: a backdrop that fades along the border.
+  for (let pass = 0; pass < 2; pass++) {
+    const n = loop.length
+    for (let k = 0; k < 2 * n; k++) {
+      const i = pass === 0 ? k % n : (2 * n - 1 - k) % n
+      const prev = loop[(pass === 0 ? i - 1 + n : i + 1) % n]
+      const p = loop[i]
+      if (!seed[p] && seed[prev] && opaque(p) && opaque(prev) && near(p, prev, BG_STEP)) seed[p] = 1
+    }
+  }
+
+  // The backdrop's color range: from the seed farthest from the center to the seed farthest from that one.
+  const seeds = opaqueBorder.filter((p) => seed[p])
+  const farthest = (from: number) =>
+    seeds.reduce((a, b) => (labDist2(labOf(b), labOf(from)) > labDist2(labOf(a), labOf(from)) ? b : a), from)
+  const end0 = labOf(farthest(center))
+  const end1 = labOf(farthest(farthest(center)))
+  const axis = [end1[0] - end0[0], end1[1] - end0[1], end1[2] - end0[2]]
+  const axisLen2 = axis[0] ** 2 + axis[1] ** 2 + axis[2] ** 2
+  const rangeDist = (q: number) => {
+    const c = labOf(q)
+    const v = [c[0] - end0[0], c[1] - end0[1], c[2] - end0[2]]
+    const t =
+      axisLen2 > 0
+        ? Math.max(0, Math.min(1, (v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]) / axisLen2))
+        : 0
+    return Math.sqrt((v[0] - t * axis[0]) ** 2 + (v[1] - t * axis[1]) ** 2 + (v[2] - t * axis[2]) ** 2)
+  }
+  const onRange = (q: number) => rangeDist(q) <= BG_RANGE
+
+  // 2. Flood from every seed.
   const seen = new Uint8Array(w * h)
-  const stack: number[] = []
-  for (const p of borderIdx) stack.push(p)
-  let removed = 0
-  while (stack.length) {
-    const p = stack.pop()!
-    if (seen[p]) continue
-    seen[p] = 1
-    const i = p * 4
-    if (data[i + 3] !== 0 && labDist2(labAt(data, i), bg) > thr) continue
-    if (data[i + 3] !== 0) removed++
-    data[i + 3] = 0
+  const queue: number[] = []
+  for (const p of loop)
+    if (seed[p]) {
+      seen[p] = 1
+      queue.push(p)
+    } else if (!opaque(p)) {
+      seen[p] = 1 // padding from a resize
+      queue.push(p)
+    }
+  const region: number[] = []
+  let stepSum = 0
+  let steps = 0
+  for (let head = 0; head < queue.length; head++) {
+    const p = queue[head]
+    const padding = !opaque(p)
+    if (!padding) region.push(p)
     const x = p % w
     const y = (p - x) / w
-    if (x > 0) stack.push(p - 1)
-    if (x < w - 1) stack.push(p + 1)
-    if (y > 0) stack.push(p - w)
-    if (y < h - 1) stack.push(p + w)
+    const visit = (q: number) => {
+      if (seen[q]) return
+      if (!opaque(q)) {
+        seen[q] = 1
+        queue.push(q)
+        return
+      }
+      if (padding) {
+        // Entering the picture from padding: only where it looks like the background.
+        if (!near(q, center, BG_SEED)) return
+      } else {
+        const d = Math.sqrt(labDist2(labOf(q), labOf(p)))
+        if (d > BG_STEP || !onRange(q)) return
+        stepSum += d
+        steps++
+      }
+      seen[q] = 1
+      queue.push(q)
+    }
+    if (x > 0) visit(p - 1)
+    if (x < w - 1) visit(p + 1)
+    if (y > 0) visit(p - w)
+    if (y < h - 1) visit(p + w)
   }
-  return removed > 0
-}
 
+  // 3. A real background covers most of the border and is plain.
+  const onBorder = opaqueBorder.filter((p) => seen[p]).length
+  if (region.length === 0 || onBorder < opaqueBorder.length * BG_BORDER_SHARE) return false
+  if (steps > 0 && stepSum / steps > BG_SMOOTH) return false
+  for (const p of region) data[p * 4 + 3] = 0
+
+  // 4. One ring of fringe: pixels touching the cleared area that are still mostly backdrop (a soft edge after
+  //    downscaling) would sit between the subject and its outline.
+  const cleared = (q: number) => !opaque(q)
+  const touchesCleared = (q: number) => {
+    const x = q % w
+    const y = (q - x) / w
+    return (
+      (x > 0 && cleared(q - 1)) ||
+      (x < w - 1 && cleared(q + 1)) ||
+      (y > 0 && cleared(q - w)) ||
+      (y < h - 1 && cleared(q + w))
+    )
+  }
+  const fringe: number[] = []
+  for (let p = 0; p < w * h; p++) {
+    if (!opaque(p)) continue
+    const x = p % w
+    const y = (p - x) / w
+    const touches =
+      (x > 0 && cleared(p - 1)) ||
+      (x < w - 1 && cleared(p + 1)) ||
+      (y > 0 && cleared(p - w)) ||
+      (y < h - 1 && cleared(p + w))
+    if (!touches || rangeDist(p) > BG_FRINGE) continue
+    // Fringe is closer to the backdrop than to the subject pixel just inside it.
+    const inner = [
+      x > 0 ? p - 1 : -1,
+      x < w - 1 ? p + 1 : -1,
+      y > 0 ? p - w : -1,
+      y < h - 1 ? p + w : -1,
+    ].filter((q) => q >= 0 && opaque(q) && !touchesCleared(q))
+    if (inner.some((q) => rangeDist(p) < Math.sqrt(labDist2(labOf(p), labOf(q))))) fringe.push(p)
+  }
+  for (const p of fringe) data[p * 4 + 3] = 0
+
+  // 5. Specks: small opaque islands left in the background.
+  const minIsland = Math.max(4, Math.round(w * h * BG_MIN_ISLAND))
+  const label = new Uint8Array(w * h)
+  for (let s = 0; s < w * h; s++) {
+    if (label[s] || !opaque(s)) continue
+    const island = [s]
+    label[s] = 1
+    for (let k = 0; k < island.length; k++) {
+      const p = island[k]
+      const x = p % w
+      const y = (p - x) / w
+      for (const q of [
+        x > 0 ? p - 1 : -1,
+        x < w - 1 ? p + 1 : -1,
+        y > 0 ? p - w : -1,
+        y < h - 1 ? p + w : -1,
+      ])
+        if (q >= 0 && !label[q] && opaque(q)) {
+          label[q] = 1
+          island.push(q)
+        }
+    }
+    if (island.length < minIsland) for (const p of island) data[p * 4 + 3] = 0
+  }
+  return true
+}
 function differs(d: Uint8ClampedArray, i: number, j: number): boolean {
   const ai = d[i + 3] > 0
   const aj = d[j + 3] > 0

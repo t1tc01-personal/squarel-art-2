@@ -375,6 +375,86 @@ describe('photo_to_pixel', () => {
     expect(layer.text).toContain('Photo')
   })
 
+  describe('outline after background removal', () => {
+    /** 48×48 photo: a two-tone disk (light and dark red) on a white backdrop. */
+    function diskPhoto(): string {
+      const S = 48
+      const data = new Uint8ClampedArray(S * S * 4)
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const d = Math.hypot(x - 24, y - 24)
+          const c = d < 14 ? (x < 24 ? [220, 40, 40] : [120, 10, 20]) : [252, 252, 252]
+          data.set([...c, 255], (y * S + x) * 4)
+        }
+      mkdirSync(join(t.dir, 'inbox'), { recursive: true })
+      writeFileSync(join(t.dir, 'inbox', 'disk.png'), encodePng({ data, width: S, height: S }))
+      return 'disk.png'
+    }
+    async function cel() {
+      const info = (await call('art_info')).data as any
+      const { doc } = await ctx.arts!.readHead(info.art ?? info.slug)
+      return { doc, px: doc.cels[celKey(doc.layers[0].id, doc.frames[0].id)] }
+    }
+    /** Opaque pixels that touch transparency or the canvas edge: the silhouette's rim. */
+    const rim = (px: Uint8Array, W: number) =>
+      [...px.keys()].filter((i) => {
+        if (!px[i]) return false
+        const x = i % W
+        const y = Math.floor(i / W)
+        return [
+          [x - 1, y],
+          [x + 1, y],
+          [x, y - 1],
+          [x, y + 1],
+        ].some(([a, b]) => a < 0 || b < 0 || a >= W || b >= W || !px[b * W + a])
+      })
+
+    it('draws a 1 px outline in the darkest color by default', async () => {
+      await call('photo_to_pixel', { path: diskPhoto(), width: 24, colors: 4, remove_background: true })
+      const { doc, px } = await cel()
+      expect(px[0]).toBe(0) // corner: background removed
+      const lum = (h: string) =>
+        [1, 3, 5].reduce((n, o, k) => n + Number.parseInt(h.slice(o, o + 2), 16) * [0.3, 0.59, 0.11][k], 0)
+      const darkest = doc.palette.reduce(
+        (best, h, i) => (i > 0 && (best === 0 || lum(h) < lum(doc.palette[best])) ? i : best),
+        0,
+      )
+      const edge = rim(px, 24)
+      expect(edge.length).toBeGreaterThan(20)
+      for (const i of edge) expect(px[i]).toBe(darkest)
+    })
+
+    it('takes an outline color, and outline: false draws none', async () => {
+      await call('photo_to_pixel', {
+        path: diskPhoto(),
+        width: 24,
+        colors: 4,
+        remove_background: true,
+        outline: '#1a1c2c',
+      })
+      const a = await cel()
+      const k = a.doc.palette.indexOf('#1a1c2cff')
+      expect(k).toBeGreaterThan(0)
+      for (const i of rim(a.px, 24)) expect(a.px[i]).toBe(k)
+
+      await call('photo_to_pixel', {
+        path: 'disk.png',
+        width: 24,
+        colors: 4,
+        remove_background: true,
+        outline: false,
+      })
+      const b = await cel()
+      expect(new Set(rim(b.px, 24).map((i) => b.px[i])).size).toBeGreaterThan(1) // both reds show at the edge
+    })
+
+    it('draws no outline when the background is kept', async () => {
+      await call('photo_to_pixel', { path: diskPhoto(), width: 24, colors: 4 })
+      const { px } = await cel()
+      expect(px.every((v) => v > 0)).toBe(true)
+    })
+  })
+
   it('generate also works when mock sprites are noisy (normalize retry path)', async () => {
     await call('art_create', { name: 'N', width: 12, height: 12 })
     const big = encodePng(mockSprite(3, 12, [], 40, 60))

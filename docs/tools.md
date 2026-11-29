@@ -334,6 +334,7 @@ Convert a local image (photo, drawing, screenshot) into pixel art without AI: re
 | `colors` | integer |  |  (mặc định `16`) |
 | `palette` | string \| string[] |  | Force a preset or color list |
 | `remove_background` | boolean |  |  (mặc định `false`) |
+| `outline` | boolean \| string |  | 1 px outline around the subject once the background is removed: true = the darkest color, or a "#rrggbb". Default: on when the background was removed. |
 | `as_new_project` | boolean |  |  (mặc định `true`) |
 | `name` | string |  |  |
 | `purpose` | "game" \| "print" \| "digital" \| "craft" |  | Purpose of a new art (default: the workspace default, else digital) |
