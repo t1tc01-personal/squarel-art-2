@@ -51,6 +51,9 @@ describe('rig:export-motion', () => {
     )
     const jobs: RigJob[] = []
     const stub: RigRunner = {
+      async openGui() {
+        throw new Error('not used')
+      },
       async run(job) {
         jobs.push(job)
         const keys = [

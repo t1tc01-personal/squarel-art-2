@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
@@ -461,5 +462,60 @@ describe('rig_motion_write', () => {
     expect(existsSync(rigFile(slug, 'motions', 'wave.json'))).toBe(false)
     await expectCode(call('rig_motion_write', { art: slug }), 'INVALID')
     await expectCode(call('rig_motion_write', { art: slug, motion: wave }), 'INVALID')
+  })
+})
+
+describe('rig_open', () => {
+  const FIXTURES = join(import.meta.dirname, 'fixtures', 'rig', 'motions')
+  async function animated(): Promise<string> {
+    const slug = await addArt('knight', knightDoc())
+    await call('rig_create', { art: slug })
+    mkdirSync(rigFile(slug, 'motions'), { recursive: true })
+    copyFileSync(join(FIXTURES, 'run.json'), rigFile(slug, 'motions', 'run.json'))
+    await call('rig_animate', { art: slug, add: [{ motion: 'run' }] })
+    return slug
+  }
+  const marker = (slug: string) => rigFile(slug, '.blender-open.json')
+
+  it('opens the rig in Blender once, on the asked animation, and records the window', async () => {
+    const slug = await animated()
+    const r = await call('rig_open', { art: slug, animation: 'run' })
+    expect(fake.opened).toEqual([{ blend: rigFile(slug, 'rig.blend'), animation: 'run' }])
+    expect(JSON.parse(readFileSync(marker(slug), 'utf8')).pid).toBe(process.pid)
+    expect(r.text).toContain('Opened knight/rig/rig.blend in Blender on run.')
+    const again = await call('rig_open', { art: slug })
+    expect(fake.opened).toHaveLength(1)
+    expect(again.text).toContain('already open in Blender')
+  })
+  it('opens the parts rig from its sprites art', async () => {
+    const slug = await animated()
+    await call('rig_open', { art: `${slug}-sprites` })
+    expect(fake.opened[0].blend).toBe(rigFile(slug, 'rig.blend'))
+  })
+  it('needs a rig and a known animation', async () => {
+    const plain = await addArt('plain', knightDoc())
+    await expectCode(call('rig_open', { art: plain }), 'NOT_FOUND')
+    const slug = await animated()
+    await expectCode(call('rig_open', { art: slug, animation: 'dance' }), 'NOT_FOUND')
+  })
+  it('refuses rig changes that save rig.blend while Blender has it open; renders still run', async () => {
+    const slug = await animated()
+    await call('rig_open', { art: slug })
+    const before = readFileSync(rigFile(slug, 'rig.blend'))
+    await expectCode(call('rig_animate', { art: slug, remove: ['run'] }), 'CONFLICT')
+    expect(readFileSync(rigFile(slug, 'rig.blend'))).toEqual(before)
+    await call('rig_render', { art: slug })
+  })
+  it('ignores a marker left by a Blender that is gone', async () => {
+    const slug = await animated()
+    writeFileSync(marker(slug), JSON.stringify({ pid: 2 ** 30, at: '2026-11-30T00:00:00Z' }))
+    await call('rig_animate', { art: slug, remove: ['run'] })
+    expect(existsSync(marker(slug))).toBe(false)
+  })
+  it('stamps its own saves so a watcher can tell them from Blender saves', async () => {
+    const slug = await animated()
+    const stamp = JSON.parse(readFileSync(rigFile(slug, '.last-write.json'), 'utf8'))
+    const st = statSync(rigFile(slug, 'rig.blend'))
+    expect(stamp).toEqual({ mtimeMs: st.mtimeMs, size: st.size })
   })
 })

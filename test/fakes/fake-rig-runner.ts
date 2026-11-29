@@ -28,12 +28,19 @@ const hash = (a: RigJobAction) => createHash('sha1').update(JSON.stringify(a.key
  */
 export function createFakeRigRunner(
   o: { failWith?: string; actionsOverride?: (a: RigJobResult['actions']) => RigJobResult['actions'] } = {},
-): RigRunner & { jobs: RigJob[]; blends: string[] } {
+): RigRunner & { jobs: RigJob[]; blends: string[]; opened: { blend: string; animation?: string }[] } {
   const jobs: RigJob[] = []
   const blends: string[] = []
+  const opened: { blend: string; animation?: string }[] = []
   return {
     jobs,
     blends,
+    opened,
+    /** Records the request; the "Blender window" is this test process, so its pid is alive. */
+    async openGui(blend, { animation }) {
+      opened.push({ blend, animation })
+      return { pid: process.pid }
+    },
     async run(job, { blend }) {
       jobs.push(structuredClone(job))
       if (blend) blends.push(blend)

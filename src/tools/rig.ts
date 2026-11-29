@@ -24,7 +24,9 @@ import { withLock } from '../store/fsutil.ts'
 import { artArg, artSlug, artStore } from './common.ts'
 import { findMotion, listMotions, listTemplates, loadTemplate } from './rig-assets.ts'
 import {
+  blenderOpen,
   formatReport,
+  markBlenderOpen,
   projectMotionDirs,
   readRigSpec,
   renderAndCommit,
@@ -529,6 +531,45 @@ export const rigTools: ToolDef<any>[] = [
           text: lines.join('\n'),
           images: [{ png, alt: 'pose sheet' }],
           data: { file: `rig/motions/${m.id}.json`, warnings: check.warnings },
+        }
+      })
+    },
+  }),
+  defineTool({
+    name: 'rig_open',
+    title: 'Open the rig in Blender',
+    description:
+      "Open this art's rig.blend in the Blender window (a sprites art opens its parts rig), optionally on one animation, to pose by hand. Saving in Blender re-renders the sprites; while it is open, rig changes from Squarel that would save rig.blend are refused.",
+    input: z.object({
+      art: artArg,
+      animation: z.string().optional().describe('Animation to show (default: whatever the file had)'),
+    }),
+    async handler(ctx, i) {
+      let slug = await artSlug(ctx, i.art)
+      let spec = await readRigSpec(ctx, slug)
+      if (!spec) {
+        const parts = (await artStore(ctx).readHead(slug)).doc.meta.rig?.parts
+        if (parts && (await artStore(ctx).hasProject(parts))) {
+          slug = parts
+          spec = await readRigSpec(ctx, slug)
+        }
+      }
+      if (!spec) throw new ToolError('NOT_FOUND', `no rig for ${slug}: run rig_create`)
+      const names = spec.animations.map((a) => a.name)
+      if (i.animation && !names.includes(i.animation))
+        throw new ToolError(
+          'NOT_FOUND',
+          `no animation "${i.animation}"; the rig has: ${names.join(', ') || 'none'}`,
+        )
+      const open = blenderOpen(ctx, slug)
+      if (open) return { text: `rig.blend of ${slug} is already open in Blender (pid ${open.pid}).` }
+      return withRigLock(ctx, slug, async () => {
+        const blend = artStore(ctx).projectPath(slug, 'rig', 'rig.blend')
+        const { pid } = await rigRunner(ctx).openGui(blend, { animation: i.animation })
+        markBlenderOpen(ctx, slug, pid)
+        return {
+          text: `Opened ${slug}/rig/rig.blend in Blender${i.animation ? ` on ${i.animation}` : ''}. Save there (Ctrl+S) and the sprites re-render; while it is open, rig changes from Squarel are refused.`,
+          data: { art: slug, pid },
         }
       })
     },

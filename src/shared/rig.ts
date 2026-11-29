@@ -186,4 +186,6 @@ export interface RigJobResult {
 
 export interface RigRunner {
   run(job: RigJob, o: { blend?: string; signal?: AbortSignal }): Promise<RigJobResult>
+  /** Open the blend in Blender's window (detached), optionally on one action. */
+  openGui(blend: string, o: { animation?: string }): Promise<{ pid: number }>
 }

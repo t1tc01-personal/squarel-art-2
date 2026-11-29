@@ -213,3 +213,20 @@ describe('fake rig runner', () => {
     expect(r.joints).toEqual(rig.joints)
   })
 })
+
+describe('createBlenderRunner.openGui', () => {
+  it('starts the Blender window on the blend with open.py and the animation', async () => {
+    const calls: { file: string; args: string[] }[] = []
+    const runner = createBlenderRunner('blender.exe', {
+      scriptDir: 'S',
+      spawn: (file, args) => {
+        calls.push({ file, args })
+        return 4242
+      },
+    })
+    expect(await runner.openGui('D:/a/rig.blend', { animation: 'run' })).toEqual({ pid: 4242 })
+    expect(calls).toEqual([
+      { file: 'blender.exe', args: ['D:/a/rig.blend', '--python', join('S', 'open.py'), '--', 'run'] },
+    ])
+  })
+})

@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn as nodeSpawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -60,15 +60,30 @@ function readError(resultPath: string): string | undefined {
   }
 }
 
+/** Starts a detached GUI process and returns its pid. */
+export type SpawnFn = (file: string, args: string[]) => number
+
+const defaultSpawn: SpawnFn = (file, args) => {
+  const child = nodeSpawn(file, args, { detached: true, stdio: 'ignore', windowsHide: false })
+  child.unref()
+  if (!child.pid) throw new Error(`could not start ${file}`)
+  return child.pid
+}
+
 /** Runs one job per Blender process: `blender -b --factory-startup [blend] --python job.py -- job.json result.json`. */
 export function createBlenderRunner(
   exe: string,
-  o: { exec?: ExecFn; timeoutMs?: number; scriptDir?: string } = {},
+  o: { exec?: ExecFn; timeoutMs?: number; scriptDir?: string; spawn?: SpawnFn } = {},
 ): RigRunner {
   const exec = o.exec ?? defaultExec
+  const spawn = o.spawn ?? defaultSpawn
   const scriptDir = o.scriptDir ?? BLENDER_SCRIPT_DIR
   const timeout = o.timeoutMs ?? 120_000
   return {
+    async openGui(blend, { animation }) {
+      const args = [blend, '--python', join(scriptDir, 'open.py'), '--', animation ?? '']
+      return { pid: spawn(exe, args) }
+    },
     async run(job, { blend, signal }) {
       const dir = mkdtempSync(join(tmpdir(), 'squarel-rig-'))
       try {

@@ -6,6 +6,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
@@ -109,6 +110,43 @@ function backupBlend(ctx: ToolContext, slug: string): void {
  * `save` backs the old blend up to `rig/history/` and renames the tmp file over it. Renders land in the
  * returned `outDir` (`rig/renders/<job id>/`), which the caller deletes; without a render it is gone already.
  */
+export const BLENDER_OPEN_FILE = '.blender-open.json'
+export const LAST_WRITE_FILE = '.last-write.json'
+export const BLEND_OPEN_REFUSAL = 'rig.blend is open in Blender: save and close Blender, then try again'
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/** The Blender window rig_open started on this rig, if it is still running; a stale marker is removed. */
+export function blenderOpen(ctx: ToolContext, slug: string): { pid: number; at: string } | undefined {
+  const file = rigPath(ctx, slug, BLENDER_OPEN_FILE)
+  if (!existsSync(file)) return undefined
+  try {
+    const m = JSON.parse(readFileSync(file, 'utf8')) as { pid: number; at: string }
+    if (Number.isInteger(m.pid) && m.pid > 0 && alive(m.pid)) return m
+  } catch {
+    // unreadable marker: treat as stale
+  }
+  rmSync(file, { force: true })
+  return undefined
+}
+
+export function markBlenderOpen(ctx: ToolContext, slug: string, pid: number): void {
+  writeFileSync(rigPath(ctx, slug, BLENDER_OPEN_FILE), JSON.stringify({ pid, at: new Date().toISOString() }))
+}
+
+/** What rig.blend looked like after Squarel's own last save, so a watcher can ignore that write. */
+function stampWrite(ctx: ToolContext, slug: string): void {
+  const st = statSync(rigPath(ctx, slug, 'rig.blend'))
+  writeFileSync(rigPath(ctx, slug, LAST_WRITE_FILE), JSON.stringify({ mtimeMs: st.mtimeMs, size: st.size }))
+}
+
 export async function runRigJob(
   ctx: ToolContext,
   slug: string,
@@ -116,6 +154,7 @@ export async function runRigJob(
   o: { save: boolean; fresh?: boolean; prepared?: PreparedRig },
 ): Promise<RigJobResult & { outDir: string }> {
   const runner = rigRunner(ctx)
+  if (o.save && blenderOpen(ctx, slug)) throw new ToolError('CONFLICT', BLEND_OPEN_REFUSAL)
   const outDir = rigPath(ctx, slug, 'renders', `${stamp()}-${Math.random().toString(36).slice(2, 8)}`)
   mkdirSync(outDir, { recursive: true })
   const tmp = rigPath(ctx, slug, '.rig.blend.tmp')
@@ -138,6 +177,7 @@ export async function runRigJob(
       if (!existsSync(tmp)) throw new Error('Blender did not save the rig')
       backupBlend(ctx, slug)
       renameSync(tmp, blend)
+      stampWrite(ctx, slug)
     }
     rmSync(join(outDir, '_parts'), { recursive: true, force: true })
     if (!job.render) rmSync(outDir, { recursive: true, force: true })
