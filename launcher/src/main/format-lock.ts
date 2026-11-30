@@ -45,8 +45,3 @@ export function formatLock(mark: unknown, sup: SquarelFormat): { minVersion?: st
     ? { minVersion: mark.minVersion }
     : {}
 }
-
-/** "Cần Squarel ≥ x" / "Cần bản Squarel mới hơn": the chip and menu note for a locked art. */
-export function lockNote(lock: { minVersion?: string }): string {
-  return lock.minVersion ? `Cần Squarel ≥ ${lock.minVersion}` : 'Cần bản Squarel mới hơn'
-}

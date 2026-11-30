@@ -774,3 +774,20 @@ fieldset.chip-row {
     fill: #c9cfdb;
   }
 }
+
+/* Art or project saved by a newer Squarel (Figma 109:14809, 109:14941). */
+.lock-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--status-warn-soft);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.ws-art .pill {
+  align-self: flex-start;
+}

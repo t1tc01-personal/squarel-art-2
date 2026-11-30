@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon'
 import { LaunchButton } from '../components/LaunchButton'
 import { SubTabs } from '../components/SubTabs'
 import { type ProjectTab, useNav } from '../nav'
-import { ArtCard } from './ArtCard'
+import { ArtCard, LockBanner } from './ArtCard'
 import { useOpenClaude } from './Projects'
 import {
   ConfirmRemove,
@@ -265,7 +265,12 @@ function SettingsTab({ w, onSaved }: { w: WorkspaceDetail; onSaved(d: WorkspaceD
             />
           </WsCard>
           <div className="card-actions ws-save-row">
-            <Button type="primary" disabled={busy} onClick={() => void save()}>
+            <Button
+              type="primary"
+              disabled={busy || !!w.locked}
+              title={w.locked ? 'Cập nhật Squarel để đổi cài đặt dự án này' : undefined}
+              onClick={() => void save()}
+            >
               Lưu
             </Button>
           </div>
@@ -366,6 +371,7 @@ export function ProjectDetail({ id, tab }: { id: string; tab: ProjectTab }) {
               </span>
             </p>
           )}
+          {w.locked && <LockBanner lock={w.locked} what="project" />}
           <SubTabs
             tabs={TABS}
             active={tab}

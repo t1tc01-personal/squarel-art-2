@@ -9,6 +9,7 @@ import { errorText, useData, useTasks } from '../app-context'
 import { AnimThumb, reducedMotion } from '../components/AnimThumb'
 import { ContextMenu, type MenuItem } from '../components/ContextMenu'
 import { Icon } from '../components/Icon'
+import { StatusPill } from '../components/StatusPill'
 import { useNav } from '../nav'
 import { ArtThumb, artMeta } from './project-ui'
 
@@ -17,6 +18,28 @@ export function useInstalled(): { aseprite: boolean; blender: boolean } {
   const { components } = useData()
   const found = (id: string) => components.some((c) => c.id === id && c.installed)
   return { aseprite: found('aseprite'), blender: found('blender') }
+}
+
+type Lock = { minVersion?: string }
+
+/** "Cần Squarel ≥ x": chip and menu note of an art or project saved by a newer Squarel. */
+export function lockNote(lock: Lock): string {
+  return lock.minVersion ? `Cần Squarel ≥ ${lock.minVersion}` : 'Cần bản Squarel mới hơn'
+}
+
+/** Figma 109:14809 / 109:14941: warn pill + sentence, announced as a status. */
+export function LockBanner({ lock, what }: { lock: Lock; what: 'art' | 'project' }) {
+  const v = lock.minVersion ? ` (≥ ${lock.minVersion})` : ''
+  return (
+    <p className="lock-banner" role="status">
+      <StatusPill level="warn" label={lockNote(lock)} />
+      <span>
+        {what === 'art'
+          ? `Art này được lưu bởi Squarel mới hơn${v}. Cập nhật Squarel để sửa; vẫn xem và xuất được.`
+          : `Dự án này được lưu bởi Squarel mới hơn${v}. Cập nhật Squarel để đổi cài đặt; art vẫn xem và xuất được.`}
+      </span>
+    </p>
+  )
 }
 
 /** The menu of an art, or of one of its animations (`animation`). */
@@ -46,44 +69,54 @@ export function useArtMenu() {
       hasRig: boolean
       animation?: string
       asepriteHint: string
-    }): MenuItem[] => [
-      {
-        id: 'aseprite',
-        label: 'Mở bằng Aseprite',
-        icon: 'pencil',
-        hint: installed.aseprite ? o.asepriteHint : 'Chưa cài',
-        muted: !installed.aseprite,
-        onSelect: () =>
-          installed.aseprite
-            ? void open({ ref: o.asepriteRef ?? o.ref, app: 'aseprite' })
-            : go({ integration: 'aseprite', tab: 'overview' }),
-      },
-      {
-        id: 'blender',
-        label: 'Mở bằng Blender',
-        icon: 'box',
-        ...(!o.hasRig
-          ? { disabled: true, hint: 'Chưa có rig', title: 'Bảo Claude dựng rig trước' }
-          : !installed.blender
-            ? { muted: true, hint: 'Chưa cài' }
-            : { hint: o.animation ? `chọn sẵn ${o.animation}` : 'rig.blend' }),
-        onSelect: () =>
-          installed.blender
-            ? void open({ ref: o.ref, app: 'blender', ...(o.animation ? { animation: o.animation } : {}) })
-            : go({ integration: 'blender', tab: 'overview' }),
-      },
-      ...(o.animation
-        ? []
-        : [
-            {
-              id: 'folder',
-              label: 'Hiện trong thư mục',
-              icon: 'folder' as const,
-              divider: true,
-              onSelect: () => void open({ ref: o.ref, app: 'folder' }),
-            },
-          ]),
-    ],
+      /** Saved by a newer Squarel: no editor opens it. */
+      locked?: Lock
+    }): MenuItem[] => {
+      const lockedItem = o.locked
+        ? { disabled: true, hint: lockNote(o.locked), title: 'Cập nhật Squarel để sửa art này' }
+        : undefined
+      return [
+        {
+          id: 'aseprite',
+          label: 'Mở bằng Aseprite',
+          icon: 'pencil',
+          ...(lockedItem ?? {
+            hint: installed.aseprite ? o.asepriteHint : 'Chưa cài',
+            muted: !installed.aseprite,
+          }),
+          onSelect: () =>
+            installed.aseprite
+              ? void open({ ref: o.asepriteRef ?? o.ref, app: 'aseprite' })
+              : go({ integration: 'aseprite', tab: 'overview' }),
+        },
+        {
+          id: 'blender',
+          label: 'Mở bằng Blender',
+          icon: 'box',
+          ...(lockedItem ??
+            (!o.hasRig
+              ? { disabled: true, hint: 'Chưa có rig', title: 'Bảo Claude dựng rig trước' }
+              : !installed.blender
+                ? { muted: true, hint: 'Chưa cài' }
+                : { hint: o.animation ? `chọn sẵn ${o.animation}` : 'rig.blend' })),
+          onSelect: () =>
+            installed.blender
+              ? void open({ ref: o.ref, app: 'blender', ...(o.animation ? { animation: o.animation } : {}) })
+              : go({ integration: 'blender', tab: 'overview' }),
+        },
+        ...(o.animation
+          ? []
+          : [
+              {
+                id: 'folder',
+                label: 'Hiện trong thư mục',
+                icon: 'folder' as const,
+                divider: true,
+                onSelect: () => void open({ ref: o.ref, app: 'folder' }),
+              },
+            ]),
+      ]
+    },
     [installed, go, open],
   )
 }
@@ -167,6 +200,7 @@ export function ArtCard({ project, art }: { project: string; art: ArtView }) {
         <span className="ws-art-name">{art.name}</span>
         {art.rig && <RigBadge count={art.rig.animations} />}
         <span className="row-sub">{artMeta(art)}</span>
+        {art.locked && <StatusPill level="warn" label={lockNote(art.locked)} />}
       </button>
       <button
         ref={more}
@@ -189,6 +223,7 @@ export function ArtCard({ project, art }: { project: string; art: ArtView }) {
             ref,
             hasRig: !!art.rig,
             asepriteHint: art.rig?.role === 'parts' ? 'bộ phận' : 'sprite',
+            ...(art.locked ? { locked: art.locked } : {}),
           })}
         />
       )}

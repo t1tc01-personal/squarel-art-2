@@ -588,8 +588,13 @@
 .ctx-menu {
   position: fixed;
   bottom: auto;
-  width: 260px;
+  width: max-content;
+  min-width: 260px;
+  max-width: 360px;
   z-index: 50;
+}
+.ctx-menu .launch-item-label {
+  white-space: nowrap;
 }
 .ctx-divider {
   border: 0;

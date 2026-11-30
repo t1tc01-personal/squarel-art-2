@@ -11,7 +11,7 @@ import { ContextMenu, type MenuItem } from '../components/ContextMenu'
 import { Icon } from '../components/Icon'
 import { ago } from '../format'
 import { useNav } from '../nav'
-import { RigBadge, useArtMenu, useInstalled } from './ArtCard'
+import { LockBanner, lockNote, RigBadge, useArtMenu, useInstalled } from './ArtCard'
 import './art.css'
 
 type Anim = ArtDetail['animations'][number]
@@ -103,7 +103,14 @@ export function ArtDetailPage({ artRef }: { artRef: string }) {
       }),
     )
   const rowMenu = (a: Anim): MenuItem[] => [
-    ...menuFor({ ref: blenderRef, asepriteRef, hasRig, animation: a.name, asepriteHint: 'sprite' }),
+    ...menuFor({
+      ref: blenderRef,
+      asepriteRef,
+      hasRig,
+      animation: a.name,
+      asepriteHint: 'sprite',
+      ...(art.locked ? { locked: art.locked } : {}),
+    }),
     {
       id: 'copy',
       label: 'Sao chép tên',
@@ -142,6 +149,7 @@ export function ArtDetailPage({ artRef }: { artRef: string }) {
         <div className="art-actions">
           <Button
             icon="pencil"
+            disabled={!!art.locked}
             onClick={() =>
               installed.aseprite
                 ? void open('aseprite', asepriteRef)
@@ -153,8 +161,8 @@ export function ArtDetailPage({ artRef }: { artRef: string }) {
           <Button
             type="primary"
             icon="box"
-            disabled={!hasRig}
-            title={hasRig ? undefined : 'Bảo Claude dựng rig trước'}
+            disabled={!hasRig || !!art.locked}
+            title={art.locked ? lockNote(art.locked) : hasRig ? undefined : 'Bảo Claude dựng rig trước'}
             onClick={() =>
               installed.blender
                 ? void open('blender', blenderRef, current?.name)
@@ -168,6 +176,7 @@ export function ArtDetailPage({ artRef }: { artRef: string }) {
           </Button>
         </div>
       </div>
+      {art.locked && <LockBanner lock={art.locked} what="art" />}
       {detail.openInBlender && (
         <p className="art-open-note">
           <span className="banner-pill is-ok">Đang mở trong Blender · tự render khi lưu</span>
