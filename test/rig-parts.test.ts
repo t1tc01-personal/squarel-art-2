@@ -13,6 +13,7 @@ import {
   prepareRig,
 } from '../src/core/rig/parts.ts'
 import { KNIGHT_JOINTS, knightDoc } from '../src/core/rig/samples.ts'
+import { TemplateSchema } from '../src/shared/rig.ts'
 import type { PixelDoc } from '../src/shared/types.ts'
 import { loadTemplate } from '../src/tools/rig-assets.ts'
 
@@ -184,6 +185,59 @@ describe('prepareRig', () => {
     expect(prepareRig(d, T).warnings).toContain(
       'torso and arm_f_upper share #94b0c2: hard to tell apart where they overlap',
     )
+  })
+
+  it('a creature skeleton: its own root, feet that set the pivot, AI joints, a static shadow', () => {
+    // 32×32: body 10..21 × 8..19, wing above it, one foot under it, a shadow lower still.
+    const d = createDoc({ width: 32, height: 32, purpose: 'game' })
+    d.palette.push('#aa0000ff', '#1a1c2cff', '#333333ff')
+    const [red, , grey] = [d.palette.length - 3, d.palette.length - 2, d.palette.length - 1]
+    const paint = (name: string, x0: number, y0: number, x1: number, y1: number, v: number) => {
+      const id = `l-${name}`
+      d.layers.push({ id, name, visible: true, opacity: 255, locked: false })
+      const c = new Uint8Array(32 * 32)
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) c[y * 32 + x] = v
+      d.cels[celKey(id, d.frames[0].id)] = c
+    }
+    d.layers = []
+    d.cels = {}
+    paint('body', 10, 8, 21, 19, red)
+    paint('wing', 14, 2, 25, 7, red)
+    paint('foot', 12, 20, 15, 25, red)
+    paint('shadow', 8, 28, 24, 29, grey)
+    const tpl = TemplateSchema.parse({
+      schema: 1,
+      id: 'blob',
+      name: 'Blob',
+      root: 'body',
+      ground: ['foot'],
+      parts: [
+        { id: 'body', parent: null, joint: 'hip', order: 5 },
+        { id: 'wing', parent: 'body', joint: 'bottom', order: 6 },
+        { id: 'foot', parent: null, joint: 'top', order: 4 },
+        { id: 'shadow', parent: null, joint: 'bottom', order: 1, static: true },
+      ],
+    })
+    const r = prepareRig(d, tpl, undefined, { wing: [15, 7] })
+    expect(r.root).toEqual(r.joints.body)
+    expect(r.joints.body).toEqual([r.canvas / 2, r.canvas / 2])
+    expect(r.joints.wing).toEqual([15 + r.offset[0], 7 + r.offset[1]])
+    expect(r.pivot[1]).toBe(26 + r.offset[1]) // bottom of the foot, not of the shadow
+    expect(r.parts.find((p) => p.id === 'shadow')?.static).toBe(true)
+    expect(r.parts.find((p) => p.id === 'wing')?.static).toBe(false)
+  })
+
+  it('templates: mannequin and sockets are optional, root defaults to torso, a root must exist', () => {
+    expect(T.root).toBeUndefined()
+    const bare = {
+      schema: 1,
+      id: 'x',
+      name: 'X',
+      parts: [{ id: 'core', parent: null, joint: 'hip', order: 1 }],
+    }
+    expect(TemplateSchema.parse({ ...bare, root: 'core' }).sockets).toEqual({})
+    expect(() => TemplateSchema.parse({ ...bare, root: 'nope' })).toThrow(/root/)
+    expect(() => TemplateSchema.parse({ ...bare, root: 'core', ground: ['nope'] })).toThrow(/ground/)
   })
 
   it('keeps given joints for existing parts and computes new ones', () => {

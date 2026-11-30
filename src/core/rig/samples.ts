@@ -130,3 +130,44 @@ export function knightDoc(): PixelDoc {
   }
   return doc
 }
+
+/**
+ * A 32×32 creature that is not a humanoid: body (root, hip at 16,16), a wing above it, one foot under
+ * it and a static shadow below. Used to test skeletons written by an AI (rig_template_write).
+ */
+export function creatureDoc(): PixelDoc {
+  const doc = createDoc({ width: 32, height: 32, purpose: 'game', title: 'creature' })
+  doc.palette.push('#aa0000ff', '#1a1c2cff', '#333333ff')
+  const red = doc.palette.length - 3
+  const grey = doc.palette.length - 1
+  doc.layers = []
+  doc.cels = {}
+  const paint = (name: string, x0: number, y0: number, x1: number, y1: number, v: number) => {
+    const id = `l-${name}`
+    doc.layers.push({ id, name, visible: true, opacity: 255, locked: false })
+    const c = new Uint8Array(32 * 32)
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) c[y * 32 + x] = v
+    doc.cels[celKey(id, doc.frames[0].id)] = c
+  }
+  paint('body', 10, 8, 21, 19, red)
+  paint('wing', 14, 2, 25, 7, red)
+  paint('foot', 12, 20, 15, 25, red)
+  paint('shadow', 8, 28, 24, 29, grey)
+  return doc
+}
+
+/** Skeleton of creatureDoc(), as rig_template_write would store it. */
+export const CREATURE_TEMPLATE = {
+  schema: 1,
+  id: 'blob',
+  name: 'Blob',
+  root: 'body',
+  ground: ['foot'],
+  parts: [
+    { id: 'body', parent: null, joint: 'hip', order: 5 },
+    { id: 'wing', parent: 'body', joint: 'bottom', order: 6 },
+    { id: 'foot', parent: null, joint: 'top', order: 4 },
+    { id: 'shadow', parent: null, joint: 'bottom', order: 1, static: true },
+  ],
+  limits: { wing: [-60, 60] },
+} as const

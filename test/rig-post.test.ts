@@ -156,7 +156,20 @@ describe('blinkPixels and dedupeFrames', () => {
 describe('sameColorOverlaps', () => {
   const part = (id: string, order: number, x: number): PreparedPart => {
     const px = new Uint8Array(16).fill(2)
-    return { id, x, y: 0, w: 4, h: 4, px, parent: null, order, outline: null, idColor: [0, 0, 0], peeled: px }
+    return {
+      id,
+      x,
+      y: 0,
+      w: 4,
+      h: 4,
+      px,
+      parent: null,
+      order,
+      outline: null,
+      idColor: [0, 0, 0],
+      peeled: px,
+      static: false,
+    }
   }
   it('reports overlapping parts that share their main color', () =>
     expect(sameColorOverlaps([part('head', 8, 0), part('arm_f_upper', 11, 2)], PALETTE)).toEqual([

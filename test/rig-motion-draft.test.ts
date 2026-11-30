@@ -7,7 +7,9 @@ import {
   posePart,
   renderPoseSheet,
 } from '../src/core/rig/motion-draft.ts'
-import type { Motion, MotionKey } from '../src/shared/rig.ts'
+import { prepareRig } from '../src/core/rig/parts.ts'
+import { CREATURE_TEMPLATE, creatureDoc } from '../src/core/rig/samples.ts'
+import { type Motion, type MotionKey, TemplateSchema } from '../src/shared/rig.ts'
 import { findMotion, loadTemplate } from '../src/tools/rig-assets.ts'
 
 const rig = mannequinRig(loadTemplate('humanoid-side'))
@@ -133,6 +135,35 @@ describe('checkMotion', () => {
   it('warns about a loop that pops back to key 0', () => {
     const m = withKeys([{ f: 7, rot: { torso: 60 } }], { loop: true })
     expect(checkMotion(m, rig).warnings).toContain('loop: frame 7 → 0 jumps 60° on torso')
+  })
+})
+
+describe('a creature skeleton (not a humanoid)', () => {
+  const tpl = TemplateSchema.parse(CREATURE_TEMPLATE)
+  const c = prepareRig(creatureDoc(), tpl, undefined, { wing: [15, 7] })
+  const flap = (bob: number, wing: number): Motion => ({
+    ...withKeys([{ f: 0, rot: { body: 0, wing: 0, foot: 0, shadow: 0 }, bob: 0 }]),
+    template: 'blob',
+    keys: [
+      { f: 0, rot: { body: 0, wing: 0, foot: 0, shadow: 0 }, bob: 0 },
+      { f: 4, rot: { wing, shadow: 30 }, bob },
+    ],
+  })
+
+  it('a static part never turns or bobs; the others do', () => {
+    const rest = posePart(c, { rot: {}, bob: 0 })
+    const up = posePart(c, { rot: { wing: -30, shadow: 45 }, bob: 3 })
+    expect(up.shadow).toEqual(rest.shadow)
+    expect(up.body.joint[1]).toBe(rest.body.joint[1] - 3)
+    expect(up.wing.corners).not.toEqual(rest.wing.corners)
+  })
+
+  it("checks with the skeleton's own feet and limits", () => {
+    expect(checkMotion(flap(2, -30), c)).toMatchObject({ errors: [], warnings: [] })
+    expect(checkMotion(flap(0, -90), c).errors).toEqual(['frame 4: wing at -90° is outside -60..60'])
+    // The foot hangs from the root's lift like a leg: the body may not drop below the foot's top.
+    // foot: top joint at y 21, bottom at 26 → 5 px of "leg".
+    expect(checkMotion(flap(-9, 0), c).errors[0]).toMatch(/drops the hips below the ground \(5 px at most\)/)
   })
 })
 

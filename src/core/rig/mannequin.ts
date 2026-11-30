@@ -18,6 +18,10 @@ const ceil8 = (n: number) => Math.ceil(n / 8) * 8
  */
 export function buildMannequin(template: RigTemplate, height: number, title?: string): PixelDoc {
   const m = template.mannequin
+  if (!m)
+    throw new Error(
+      `rig template "${template.id}" has no mannequin: rig a parts art instead (rig_split makes one from any picture)`,
+    )
   if (!m.heights.includes(height))
     throw new Error(`mannequin height must be one of ${m.heights.join(', ')} (got ${height})`)
   const side = ceil8(height * 1.25)

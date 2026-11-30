@@ -1,6 +1,6 @@
 // Checks and previews for motions written by an AI client (rig_motion_write): 2D forward kinematics
 // over a prepared rig, the same picture-plane rules Blender applies, without running Blender.
-import type { Motion, RigTemplate } from '../../shared/rig.ts'
+import { groundOf, type Motion, type RigTemplate } from '../../shared/rig.ts'
 import { drawText, type Raster } from '../preview.ts'
 import { buildMannequin } from './mannequin.ts'
 import { type PreparedRig, prepareRig } from './parts.ts'
@@ -13,8 +13,6 @@ export interface Pose {
 /** a b c d e f: x' = a·x + c·y + e, y' = b·x + d·y + f */
 type Affine = [number, number, number, number, number, number]
 
-const FEET = ['leg_f_lower', 'leg_b_lower']
-const HIPS = ['leg_f_upper', 'leg_b_upper']
 const LIMIT_SLACK = 10
 const MAX_TURN = 180
 const BOB_SHARE = 0.25
@@ -91,9 +89,16 @@ function transforms(rig: PreparedRig, pose: Pose): Map<string, Affine> {
   const parentOf = new Map(rig.parts.map((p) => [p.id, p.parent]))
   const out = new Map<string, Affine>()
   const lift: Affine = [1, 0, 0, 1, 0, -pose.bob]
+  const still = new Set(rig.parts.filter((p) => p.static).map((p) => p.id))
   const of = (id: string): Affine => {
     const known = out.get(id)
     if (known) return known
+    // A static part (a shadow) stays on the ground: no lift, no turn.
+    if (still.has(id)) {
+      const m: Affine = [1, 0, 0, 1, 0, 0]
+      out.set(id, m)
+      return m
+    }
     const parent = parentOf.get(id)
     const base = parent && parentOf.has(parent) ? of(parent) : lift
     const m = mul(base, turn(pose.rot[id] ?? 0, rig.joints[id]))
@@ -127,18 +132,35 @@ export function posePart(rig: PreparedRig, pose: Pose): Record<string, { joint: 
 
 const round1 = (v: number) => Math.round(v * 10) / 10
 
-/** Rest ground (bottom of the feet) and figure height, optional parts (the weapon) left out. */
+/**
+ * Feet and hips of a skeleton: its ground parts that hold no other ground part (feet) and the ground
+ * parts whose parent is not one (hips). humanoid-side: leg_*_lower and leg_*_upper.
+ */
+function legsOf(rig: PreparedRig): { feet: string[]; hips: string[] } {
+  const ground = new Set(groundOf(rig.template).filter((id) => rig.parts.some((p) => p.id === id)))
+  const parentOf = new Map(rig.parts.map((p) => [p.id, p.parent]))
+  const feet = [...ground].filter((id) => ![...ground].some((o) => parentOf.get(o) === id))
+  const hips = [...ground].filter((id) => !ground.has(parentOf.get(id) ?? ''))
+  return { feet, hips }
+}
+
+/** Rest ground (bottom of the feet) and figure height, optional and static parts left out. */
 function restFrame(rig: PreparedRig) {
-  const optional = new Set(rig.template.parts.filter((p) => p.optional).map((p) => p.id))
+  const skip = new Set([
+    ...rig.template.parts.filter((p) => p.optional).map((p) => p.id),
+    ...rig.parts.filter((p) => p.static).map((p) => p.id),
+  ])
   const rest = posePart(rig, { rot: {}, bob: 0 })
-  const feet = FEET.filter((f) => rest[f])
+  const legs = legsOf(rig)
+  // No feet (a flying creature): the lowest moving part stands for them.
+  const feet = legs.feet.length ? legs.feet : Object.keys(rest).filter((id) => !skip.has(id))
   const ground = Math.max(...feet.flatMap((f) => rest[f].corners.map((c) => c[1])))
   const top = Math.min(
     ...Object.entries(rest)
-      .filter(([id]) => !optional.has(id))
+      .filter(([id]) => !skip.has(id))
       .flatMap(([, v]) => v.corners.map((c) => c[1])),
   )
-  const hips = HIPS.filter((h) => rest[h]).map((h) => rest[h].joint[1])
+  const hips = legs.hips.map((h) => rest[h].joint[1])
   const hipHeight = hips.length ? ground - Math.min(...hips) : ground - top
   return { ground, height: ground - top, hipHeight, feet }
 }

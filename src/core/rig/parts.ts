@@ -1,4 +1,4 @@
-import type { RigTemplate } from '../../shared/rig.ts'
+import { groundOf, type RigTemplate, rootOf } from '../../shared/rig.ts'
 import type { PixelDoc } from '../../shared/types.ts'
 import { celKey } from '../codec.ts'
 import { hexToLab, type Lab, oklabToRgb, parseHex, toHex } from '../color.ts'
@@ -21,6 +21,8 @@ export interface PreparedPart extends PartImage {
   outline: number | null
   idColor: [number, number, number]
   peeled: Uint8Array
+  /** Stays on the ground: never turns or bobs (template part `static`). */
+  static: boolean
 }
 
 /** joints, root, sockets, pivot and part x/y are canvas coords. */
@@ -208,14 +210,16 @@ export function fitCanvas(
 ): { canvas: number; offset: Pt; pivot: Pt; warnings: string[] } {
   const warnings: string[] = []
   const tpl = new Map(template.parts.map((p) => [p.id, p]))
-  const torso = joints.torso
+  const rootId = rootOf(template)
+  const torso = joints[rootId]
+  if (!torso) throw new Error(`the root part "${rootId}" has no layer`)
   const chains = new Map<string, number>()
   const chain = (id: string): number => {
     const known = chains.get(id)
     if (known !== undefined) return known
     const parent = tpl.get(id)?.parent
     const c =
-      id === 'torso'
+      id === rootId
         ? 0
         : parent && joints[parent]
           ? chain(parent) + dist(joints[id], joints[parent])
@@ -239,11 +243,12 @@ export function fitCanvas(
     warnings.push('character is larger than 256 px; frames may be clipped')
   }
   const offset: Pt = [canvas / 2 - torso[0], canvas / 2 - torso[1]]
-  return { canvas, offset, pivot: pivotOf(parts, offset, canvas), warnings }
+  return { canvas, offset, pivot: pivotOf(parts, offset, canvas, template), warnings }
 }
 
-function pivotOf(parts: PartImage[], offset: Pt, canvas: number): Pt {
-  const legs = parts.filter((p) => p.id.startsWith('leg_'))
+function pivotOf(parts: PartImage[], offset: Pt, canvas: number, template: RigTemplate): Pt {
+  const ground = new Set(groundOf(template))
+  const legs = parts.filter((p) => ground.has(p.id))
   const feet = legs.length
     ? Math.max(...legs.map((p) => p.y + p.h))
     : Math.max(...parts.map((p) => p.y + p.h))
@@ -324,20 +329,32 @@ function idColors(n: number): [number, number, number][] {
   })
 }
 
+/** Given joints of parts that exist, rounded to whole pixels. */
+function pickGiven(parts: PartImage[], given?: Record<string, Pt>): Record<string, Pt> {
+  const out: Record<string, Pt> = {}
+  for (const p of parts) {
+    const j = given?.[p.id]
+    if (j) out[p.id] = [Math.round(j[0]), Math.round(j[1])]
+  }
+  return out
+}
+
 export function prepareRig(
   doc: PixelDoc,
   template: RigTemplate,
   keep?: { offset: Pt; canvas: number; joints: Record<string, Pt> },
+  /** Joints chosen by hand or by the AI (rig/joints.json), doc coords; they win over computed ones. */
+  given?: Record<string, Pt>,
 ): PreparedRig {
   const { parts, warnings } = extractParts(doc, template)
-  const docJoints = computeJoints(parts, template)
+  const docJoints = { ...computeJoints(parts, template), ...pickGiven(parts, given) }
   let canvas: number
   let offset: Pt
   let pivot: Pt
   if (keep) {
     canvas = keep.canvas
     offset = keep.offset
-    pivot = pivotOf(parts, offset, canvas)
+    pivot = pivotOf(parts, offset, canvas, template)
   } else {
     const fit = fitCanvas(parts, docJoints, template)
     ;({ canvas, offset, pivot } = fit)
@@ -360,6 +377,7 @@ export function prepareRig(
       outline,
       idColor: colors[i],
       peeled: outline === null ? p.px.slice() : peelOutline(p, outline),
+      static: !!t.static,
     }
   })
   const byId = new Map(parts.map((p) => [p.id, p]))
@@ -381,7 +399,7 @@ export function prepareRig(
     template,
     parts: prepared,
     joints,
-    root: joints.torso,
+    root: joints[rootOf(template)],
     canvas,
     offset,
     pivot,

@@ -61,7 +61,7 @@ describe.each([32, 48, 64])('mannequin %i', (height) => {
   })
 
   it('uses the mannequin palette', () => {
-    const m = T.mannequin.palette
+    const m = T.mannequin!.palette
     const want = [m.outline, ...m.skin, ...m.cloth, ...m.metal].map((h) => `${h}ff`)
     expect(doc.palette).toHaveLength(8)
     expect(doc.palette.slice(1).sort()).toEqual(want.sort())
