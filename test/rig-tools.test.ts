@@ -73,6 +73,17 @@ describe('rig_template_write', () => {
     expect((await call('rig_templates')).text).toMatch(/blob: Blob \(project\)/)
   })
 
+  it('a new skeleton has no example motions yet: the humanoid ones show the format', async () => {
+    await call('rig_template_write', { template: blob() })
+    const pic = await addArt('blob', creatureOnePiece())
+    await call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT })
+    const ex = await call('rig_motion_write', { art: 'blob-parts', example: 'walk' })
+    expect(ex.text.endsWith('\n(example from humanoid-side: rename the parts to this skeleton)')).toBe(true)
+    expect((await call('rig_motions', { art: 'blob-parts' })).text).toContain(
+      'Examples from humanoid-side (read with rig_motion_write example):',
+    )
+  })
+
   it('refuses a broken skeleton and writes nothing', async () => {
     const parts = (blob().parts as Record<string, unknown>[]).map((p) => ({ ...p }))
     const cases: Record<string, unknown>[] = [
@@ -465,7 +476,7 @@ describe('rig_motion_write', () => {
     expect(saved.generated).toMatchObject({ by: 'ai', prompt: 'vẫy tay chào' })
     expect(saved.template).toBe('humanoid-side')
     expect(r.images?.[0].alt).toBe('pose sheet')
-    expect(r.text).toContain('rig_animate add [{ motion: "wave" }]')
+    expect(r.text).toContain('Apply it now: rig_animate add [{ motion: "wave" }], then show the result.')
     await call('rig_animate', { art: slug, add: [{ motion: 'wave' }] })
   })
   it('writes nothing when a check fails', async () => {

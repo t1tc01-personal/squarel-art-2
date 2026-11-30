@@ -51,6 +51,9 @@ import {
 } from './rig-pipeline.ts'
 import { defineTool, type ToolContext, type ToolDef, ToolError, type ToolImage } from './types.ts'
 
+/** Skeleton whose library motions serve as format examples for any other skeleton. */
+const EXAMPLE_TEMPLATE = 'humanoid-side'
+
 /** This project's own skeletons (rig_template_write), when there is a project. */
 const tplDir = (ctx: ToolContext) =>
   ctx.session.workspace ? projectTemplatesDir(ctx.session.workspace.home) : undefined
@@ -209,7 +212,7 @@ export const rigTools: ToolDef<any>[] = [
     name: 'rig_create',
     title: 'Create a Blender rig',
     description:
-      'Rig a parts art (one layer per body part, named like the template: torso, head, arm_f_upper…) in Blender, or start from a grey mannequin. Far-side limbs are derived when missing. Needs Blender 4.2+.',
+      'Rig a parts art (one layer per part, named like its skeleton: torso, head, arm_f_upper… for humanoid-side) in Blender, or start from a grey mannequin. A picture drawn in one piece: rig_split it first (any skeleton from rig_template_write). Far-side limbs are derived when missing. Needs Blender 4.2+.',
     input: z.object({
       art: artArg,
       mannequin: z
@@ -457,7 +460,7 @@ export const rigTools: ToolDef<any>[] = [
       let dirs: string[] = []
       const slug = i.art ?? ctx.session.activeProject
       if (slug && ctx.arts && (await ctx.arts.hasProject(slug))) {
-        template ??= (await readRigSpec(ctx, slug))?.template
+        template ??= (await readRigSpec(ctx, slug))?.template ?? (await readSplit(ctx, slug))?.template
         dirs = projectMotionDirs(ctx, slug)
       }
       template ??= 'humanoid-side'
@@ -466,9 +469,17 @@ export const rigTools: ToolDef<any>[] = [
       const line = ({ motion: m }: (typeof items)[number]) =>
         `${m.id}: ${m.description} (${m.length} frames @${m.fps} fps${m.loop ? ', loop' : ''})`
       const own = items.filter((m) => m.source === 'project')
-      const examples = items.filter((m) => m.source === 'library')
+      let examples = items.filter((m) => m.source === 'library')
       const lines = own.length ? own.map(line) : [`No motions written for this art yet (${template}).`]
       if (examples.length) lines.push('Examples (read with rig_motion_write example):', ...examples.map(line))
+      else if (template !== EXAMPLE_TEMPLATE) {
+        // A skeleton the AI wrote has no examples of its own: the humanoid ones still show the format.
+        examples = listMotions(EXAMPLE_TEMPLATE)
+        lines.push(
+          `Examples from ${EXAMPLE_TEMPLATE} (read with rig_motion_write example):`,
+          ...examples.map(line),
+        )
+      }
       return { text: lines.join('\n'), data: items.map((m) => ({ id: m.motion.id, source: m.source })) }
     },
   }),
@@ -476,7 +487,7 @@ export const rigTools: ToolDef<any>[] = [
     name: 'rig_motion_write',
     title: 'Write a rig motion',
     description:
-      "Write a motion for this art's rig from the user's request (every motion rig_animate uses comes from here), or with `example` read an example motion (walk, run, idle, jump, attack-slash, hurt) to learn the format; for a standard move, start from the example and adapt it. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.",
+      "Write a motion for this art's rig from the user's request (every motion rig_animate uses comes from here), or with `example` read an example motion (walk, run, idle, jump, attack-slash, hurt) to learn the format; for a standard move, start from the example and adapt it. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then apply it with rig_animate right away and show the result. Another skeleton (rig_template_write): key its own part ids within its limits; wings flap about ±20–35°, tails sway ±10°.",
     input: z.object({
       art: artArg,
       example: z.string().optional().describe('Motion id to read as an example (library or this art)'),
@@ -509,15 +520,28 @@ export const rigTools: ToolDef<any>[] = [
         let dirs: string[] = []
         const slug = i.art ?? ctx.session.activeProject
         if (slug && ctx.arts && (await ctx.arts.hasProject(slug))) {
-          template = (await readRigSpec(ctx, slug))?.template ?? template
+          template =
+            (await readRigSpec(ctx, slug))?.template ?? (await readSplit(ctx, slug))?.template ?? template
           dirs = projectMotionDirs(ctx, slug)
         }
-        const item = findMotion(template, i.example, dirs)
+        const own = findMotion(template, i.example, dirs)
+        // A skeleton the AI wrote has no examples of its own: the humanoid ones still show the format.
+        const borrowed = own ? undefined : findMotion(EXAMPLE_TEMPLATE, i.example)
+        const item = own ?? borrowed
         if (!item) {
-          const known = listMotions(template, dirs).map((m) => m.motion.id)
-          throw new ToolError('NOT_FOUND', `no motion "${i.example}"; known: ${known.join(', ')}`)
+          const known = [...listMotions(template, dirs), ...listMotions(EXAMPLE_TEMPLATE)].map(
+            (m) => m.motion.id,
+          )
+          throw new ToolError(
+            'NOT_FOUND',
+            `no motion "${i.example}"; known: ${[...new Set(known)].join(', ')}`,
+          )
         }
-        const note = item.source === 'library' ? '\n(example)' : ''
+        const note = borrowed
+          ? `\n(example from ${EXAMPLE_TEMPLATE}: rename the parts to this skeleton)`
+          : item.source === 'library'
+            ? '\n(example)'
+            : ''
         return { text: JSON.stringify(item.motion, null, 2) + note, data: { id: item.motion.id } }
       }
       const motion = i.motion!
@@ -582,7 +606,7 @@ export const rigTools: ToolDef<any>[] = [
           ? `Run rig_create first, then rig_animate add [{ motion: "${m.id}" }].`
           : using
             ? `rig_animate set [{ name: "${using.name}" }] re-applies it.`
-            : `Show the pose sheet to the user; when they approve, rig_animate add [{ motion: "${m.id}" }].`
+            : `Apply it now: rig_animate add [{ motion: "${m.id}" }], then show the result.`
         const lines = [`Saved ${m.id} (${m.length} frames @ ${m.fps} fps) to rig/motions/${m.id}.json.`]
         if (check.warnings.length) lines.push('Warnings:', ...check.warnings.map((w) => `- ${w}`))
         lines.push(next)
@@ -670,7 +694,7 @@ export const rigTools: ToolDef<any>[] = [
       'Each part: id (lowercase, a-z0-9_), parent (null = hangs from the root), joint rule (top/bottom/hip; rig_split gives the real joint points), order (draw order, higher = in front), static: true for a shadow or anything that must stay on the ground.',
       '`root`: the body part everything hangs from. `ground`: the parts that touch the ground (feet; they set the pivot). `limits`: degrees each part may turn, relative to its parent.',
       'Name parts by role: torso, neck, head, jaw, wing_f/wing_b (near/far side), leg_f/leg_b, tail_1..tail_3, shadow. A front view (S/N) usually needs its own skeleton with left/right parts (wing_l, wing_r).',
-      'Saved in the project (.squarel/rig-templates/<id>.json) and shared by every view of the creature. Decide the parts yourself from the picture; do not ask the user.',
+      'Saved in the project (.squarel/rig-templates/<id>.json) and shared by every view of the creature. Decide the parts yourself from the picture.',
     ].join(' '),
     input: z.object({
       example: z.string().optional().describe('Built-in skeleton id to read as an example'),
@@ -748,7 +772,7 @@ const rigSplitTool = defineTool({
   description: [
     'Cut a picture drawn in one piece (an AI image, a photo conversion) into a parts art with one layer per skeleton part, ready for rig_create. The picture itself is not changed; the parts art is "<art>-parts" (splitting again updates it).',
     'First look at the art with canvas_view (coords: true, size ≥ 512). For each part give a polygon around it and its joint (where it turns: shoulder of a wing, base of the neck or tail, hip of a leg), in art pixels. List parts front-most first: a pixel goes to the first polygon holding its centre; pixels no polygon holds go to the nearest part.',
-    'Each parent also keeps its child pixels within `overlap` px of the joint, so turning opens no hole. Check the returned colour map yourself and split again with better polygons when a part took pixels it should not; do not ask the user.',
+    'Each parent also keeps its child pixels within `overlap` px of the joint, so turning opens no hole. Check the returned colour map yourself and split again with better polygons when a part took pixels it should not.',
   ].join(' '),
   input: z.object({
     art: artArg,

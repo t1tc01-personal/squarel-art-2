@@ -495,7 +495,7 @@ _chỉ đọc_
 
 ## `rig_create` — Create a Blender rig
 
-Rig a parts art (one layer per body part, named like the template: torso, head, arm_f_upper…) in Blender, or start from a grey mannequin. Far-side limbs are derived when missing. Needs Blender 4.2+.
+Rig a parts art (one layer per part, named like its skeleton: torso, head, arm_f_upper… for humanoid-side) in Blender, or start from a grey mannequin. A picture drawn in one piece: rig_split it first (any skeleton from rig_template_write). Far-side limbs are derived when missing. Needs Blender 4.2+.
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
@@ -539,7 +539,7 @@ _chỉ đọc_
 
 ## `rig_motion_write` — Write a rig motion
 
-Write a motion for this art's rig from the user's request (every motion rig_animate uses comes from here), or with `example` read an example motion (walk, run, idle, jump, attack-slash, hurt) to learn the format; for a standard move, start from the example and adapt it. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then show the user and ask before rig_animate.
+Write a motion for this art's rig from the user's request (every motion rig_animate uses comes from here), or with `example` read an example motion (walk, run, idle, jump, attack-slash, hurt) to learn the format; for a standard move, start from the example and adapt it. Angles are degrees in the picture plane, clockwise positive; the character faces right; rest pose = as drawn, limbs hanging down. Upper arm/leg negative = forward; knees ≥ 0, elbows ≤ 0. Limits: knee -5..150, elbow -150..5, head ±45, torso ±90, upper leg -120..90, upper arm -230..130. `bob` lifts the body in px. Key frame 0 must list every part; 12 fps; 4–12 keys: block the extreme poses first, then breakdowns, with anticipation and follow-through. A loop ends near its first pose. Read the pose sheet and warnings, fix and write again (at most 3 rounds), then apply it with rig_animate right away and show the result. Another skeleton (rig_template_write): key its own part ids within its limits; wings flap about ±20–35°, tails sway ±10°.
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
@@ -566,7 +566,7 @@ _chỉ đọc_
 
 ## `rig_template_write` — Write a rig skeleton
 
-Write the skeleton (rig template) for any creature: dragon, horse, slime, bird… Then rig_split cuts the art into these parts and rig_create rigs it. With `example` read a built-in skeleton to learn the format. Each part: id (lowercase, a-z0-9_), parent (null = hangs from the root), joint rule (top/bottom/hip; rig_split gives the real joint points), order (draw order, higher = in front), static: true for a shadow or anything that must stay on the ground. `root`: the body part everything hangs from. `ground`: the parts that touch the ground (feet; they set the pivot). `limits`: degrees each part may turn, relative to its parent. Name parts by role: torso, neck, head, jaw, wing_f/wing_b (near/far side), leg_f/leg_b, tail_1..tail_3, shadow. A front view (S/N) usually needs its own skeleton with left/right parts (wing_l, wing_r). Saved in the project (.squarel/rig-templates/<id>.json) and shared by every view of the creature. Decide the parts yourself from the picture; do not ask the user.
+Write the skeleton (rig template) for any creature: dragon, horse, slime, bird… Then rig_split cuts the art into these parts and rig_create rigs it. With `example` read a built-in skeleton to learn the format. Each part: id (lowercase, a-z0-9_), parent (null = hangs from the root), joint rule (top/bottom/hip; rig_split gives the real joint points), order (draw order, higher = in front), static: true for a shadow or anything that must stay on the ground. `root`: the body part everything hangs from. `ground`: the parts that touch the ground (feet; they set the pivot). `limits`: degrees each part may turn, relative to its parent. Name parts by role: torso, neck, head, jaw, wing_f/wing_b (near/far side), leg_f/leg_b, tail_1..tail_3, shadow. A front view (S/N) usually needs its own skeleton with left/right parts (wing_l, wing_r). Saved in the project (.squarel/rig-templates/<id>.json) and shared by every view of the creature. Decide the parts yourself from the picture.
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
@@ -576,7 +576,7 @@ Write the skeleton (rig template) for any creature: dragon, horse, slime, bird�
 
 ## `rig_split` — Cut a picture into rig parts
 
-Cut a picture drawn in one piece (an AI image, a photo conversion) into a parts art with one layer per skeleton part, ready for rig_create. The picture itself is not changed; the parts art is "<art>-parts" (splitting again updates it). First look at the art with canvas_view (coords: true, size ≥ 512). For each part give a polygon around it and its joint (where it turns: shoulder of a wing, base of the neck or tail, hip of a leg), in art pixels. List parts front-most first: a pixel goes to the first polygon holding its centre; pixels no polygon holds go to the nearest part. Each parent also keeps its child pixels within `overlap` px of the joint, so turning opens no hole. Check the returned colour map yourself and split again with better polygons when a part took pixels it should not; do not ask the user.
+Cut a picture drawn in one piece (an AI image, a photo conversion) into a parts art with one layer per skeleton part, ready for rig_create. The picture itself is not changed; the parts art is "<art>-parts" (splitting again updates it). First look at the art with canvas_view (coords: true, size ≥ 512). For each part give a polygon around it and its joint (where it turns: shoulder of a wing, base of the neck or tail, hip of a leg), in art pixels. List parts front-most first: a pixel goes to the first polygon holding its centre; pixels no polygon holds go to the nearest part. Each parent also keeps its child pixels within `overlap` px of the joint, so turning opens no hole. Check the returned colour map yourself and split again with better polygons when a part took pixels it should not.
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|

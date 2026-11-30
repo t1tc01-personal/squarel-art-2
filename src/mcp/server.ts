@@ -8,10 +8,11 @@ import { type ToolContext, ToolError } from '../tools/types.ts'
 import { SQUAREL_VERSION } from '../version.ts'
 
 export const SERVER_INSTRUCTIONS = `Squarel Art: pixel-art toolkit.
+Do what the user asks with the most sensible choices and say in one line what you assumed; the user corrects you afterwards. Ask only before spending money (confirm_cost) or deleting or overwriting their work.
 Art lives inside a project folder (the user's "Dự án"). Workflow: art_list/art_open or art_create → canvas_view (look before and after changes) → edit → export.
 Prefer free deterministic tools (draw_pixels, recolor, add_outline, apply_palette, reduce_colors, remove_background, flip, scale, crop_to_content) over AI tools.
-Rig motions come from the user's words: write each with rig_motion_write (example motions show the format).
-AI tools (generate_image, edit_image, animate) create PROPOSALS; show the numbered sheet and let the user pick, then accept_variant adds a new layer.
+Rig (animate a character by its parts, needs Blender 4.2+): any creature, any view. Workflow: rig_template_write → canvas_view (coords) → rig_split → rig_create → rig_motion_write → rig_animate. Write the skeleton yourself (built-in: humanoid-side), cut the picture into parts yourself, write each motion from the user's words and apply it; one rig per view (S, SE, NE, N…), mirror SW/NW with flip.
+AI tools (generate_image, edit_image, animate) create PROPOSALS: show the numbered sheet, pick the best variant yourself unless the user wants to choose, and accept_variant adds it as a new layer.
 Never pass confirm_cost: true unless the user approved the quoted price in this conversation.
 open_in_editor shows the art in Aseprite for hand drawing; edits sync back as new versions.
 When an AI tool reports no provider, tell the user and stop: never write your own image generator or push pixels from scripts or the CLI. Offer a free Cloudflare token (Squarel Art Launcher → Cấu hình), photo_to_pixel, draw_pixels or open_in_editor instead.`

@@ -34,11 +34,29 @@ Mỗi bộ phận là một layer, đặt tên theo template. Xem danh sách b�
 - Viền 1 px nên là một màu riêng, chiếm phần lớn mép của bộ phận. Squarel bóc viền khỏi bộ phận rồi vẽ lại sau khi render, nên viền không bị đứt khi xoay.
 - Chưa có nhân vật? `rig_create { mannequin: { height: 48 } }` tạo một hình nộm xám (32, 48 hoặc 64 px) để thử chuyển động trước.
 
+## Mọi loại sinh vật (rồng, ngựa, chim…)
+
+Chỉ cần nói "làm chuyển động đập cánh cho con rồng này". Claude tự làm hết, không hỏi lại từng bước:
+
+1. **Khung xương:** `rig_template_write` viết khung riêng cho con vật, ví dụ thân, cổ, đầu, cánh gần và xa, chân, đuôi, bóng. Khung lưu ở `.squarel/rig-templates/<id>.json` trong dự án, dùng chung cho mọi hướng.
+   - `root` là bộ phận gốc.
+   - `ground` là các bộ phận chạm đất.
+   - `static: true` cho bóng: bóng đứng yên trên mặt đất, không nhấp nhô theo `bob`.
+2. **Tách bộ phận:** Claude xem art bằng `canvas_view` có toạ độ, khoanh từng bộ phận bằng đa giác và đặt điểm khớp, rồi gọi `rig_split`.
+   - Kết quả là art mới `<art>-parts`, mỗi bộ phận một layer; **ảnh gốc không đổi**.
+   - Chỗ khớp có phần đè chồng, nên khi xoay không hở lỗ.
+   - Claude xem bản đồ màu trả về và tách lại nếu sai.
+3. **Rig và chuyển động:** `rig_create { art: "<art>-parts" }` tự dùng khung và khớp ở bước 2. Sau đó `rig_motion_write` soạn chuyển động theo lời bạn, và `rig_animate` render ngay.
+
+**Mỗi hướng một rig:** SE, NE, S, N mỗi hướng tách và rig riêng. Hướng nhìn chính diện thường cần khung riêng có bộ phận trái/phải (`wing_l`, `wing_r`). SW và NW lật từ SE và NE bằng `flip`.
+
 ## Các tool
 
 | Tool | Việc |
 |---|---|
-| `rig_templates` | Liệt kê template và tên layer cần có. |
+| `rig_templates` | Liệt kê khung xương (có sẵn và của dự án) và tên layer cần có. |
+| `rig_template_write` | Claude viết khung xương cho một con vật mới; đọc khung mẫu bằng `example`. |
+| `rig_split` | Tách ảnh một khối thành art bộ phận theo đa giác và điểm khớp Claude đưa. |
 | `rig_create` | Dựng rig cho một parts art (hoặc tạo hình nộm). Ghi `rig/rig.json` và `rig/rig.blend`. Thêm `rebuild: true` để dựng lại từ đầu. |
 | `rig_motion_write` | Claude soạn chuyển động theo lời bạn, kiểm tra và trả ảnh dáng; đọc chuyển động mẫu bằng `example`. |
 | `rig_motions` | Liệt kê chuyển động riêng của art (`rig/motions/*.json`) và các chuyển động mẫu. |

@@ -34,7 +34,8 @@ import { artStore } from './common.ts'
 import { findMotion } from './rig-assets.ts'
 import { type ToolContext, ToolError } from './types.ts'
 
-export const BLENDER_MISSING = 'Blender not found: install Blender 4.2 or newer, or set BLENDER_PATH'
+export const BLENDER_MISSING =
+  'Blender not found: install Blender 4.2 or newer (Squarel Art Launcher → Blender → Cài đặt), or set BLENDER_PATH. Tell the user this; rig_template_write and rig_split work without it.'
 
 const rigPath = (ctx: ToolContext, slug: string, ...rest: string[]) =>
   artStore(ctx).projectPath(slug, 'rig', ...rest)
