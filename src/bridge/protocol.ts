@@ -64,7 +64,8 @@ export type ServerMessage =
   | { type: 'open.request'; ref: string }
   | { type: 'tool_result'; id: string; ok: boolean; text: string; files?: string[] }
   | { type: 'pong' }
-  | { type: 'status'; version: string; clients: BridgeClientInfo[] }
+  /** dataDir: the DATA_DIR this bridge serves (the launcher refuses a bridge of another Squarel copy). */
+  | { type: 'status'; version: string; dataDir: string; clients: BridgeClientInfo[] }
   /** Sent to every client after a rig.blend saved outside Squarel (Blender) was re-rendered; ref is the parts art. */
   | { type: 'rig.rendered'; ref: string; ok: boolean; text: string }
   /** Sent first, when such a render starts. */

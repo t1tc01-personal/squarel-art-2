@@ -269,6 +269,7 @@ describe('bridge', () => {
     const s = await probe.next('status')
     expect(s.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect(s.version).toBe(SQUAREL_VERSION)
+    expect(s.dataDir).toBe(t.dir) // the launcher refuses a bridge that serves another data folder
     expect(SQUAREL_VERSION).toBe(
       JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')).version,
     )

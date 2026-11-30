@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - `pnpm blender:check` reports the Blender version Squarel will use; Steam installs of Blender are found too.
 - Launcher: a Blender tab (version, rigs, last render; install with winget or pick `blender.exe`), art cards that play their animation on hover with a right-click menu (Mở bằng Aseprite / Blender / Hiện trong thư mục), an art page with an animation player and where each motion came from, and a toast when a Blender save re-renders the sprites.
 
+- Launcher: `SQUAREL_LAUNCHER_PROFILE=dev` runs a second launcher with its own state, logs and fresh-install folder, so a test build of Squarel runs beside the installed one (docs/launcher.md, "Chạy bản thử cạnh bản đã cài").
+
+### Fixed
+
+- Launcher: it no longer attaches to a bridge of another Squarel copy (another `DATA_DIR`) on its port, which made "Mở bằng Aseprite" fail with "Unknown project". The bridge now reports its data folder, and the launcher says which copy holds the port.
+
 ### Changed
 
 - The six built-in motions are now examples for the AI instead of a reviewed library: every motion an art uses is written for it with `rig_motion_write`.

@@ -65,7 +65,7 @@ async function until(pred: () => boolean, ms = 3000, what = 'condition') {
   }
 }
 
-async function startRealBridge(): Promise<RealBridge> {
+async function startRealBridge(): Promise<RealBridge & { dataDir: string }> {
   const { BridgeServer, ProjectDirectory, createToolContext, silentLogger, MockProvider } =
     await rootModules()
   const dir = mkdtempSync(join(tmpdir(), 'sq-launcher-bridge-'))
@@ -95,7 +95,7 @@ async function startRealBridge(): Promise<RealBridge> {
   ctx.editor = bridge
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
   cleanups.push(() => bridge.stop())
-  return bridge
+  return Object.assign(bridge, { dataDir: dir })
 }
 
 async function asepriteClient(port: number): Promise<WebSocket> {
@@ -217,6 +217,33 @@ describe('bridge supervisor', () => {
     const text = await sup.sendTool('art_list', {}, 'game/hero')
     expect(typeof text).toBe('string')
     await expect(sup.sendTool('no_such_tool', {}, 'game/hero')).rejects.toThrow(/unknown tool/)
+  })
+
+  it('attaches only to a bridge that serves the same data folder', async () => {
+    const bridge = await startRealBridge()
+    const spawn = spawnSpy()
+    const same = createBridgeSupervisor(
+      { port: bridge.port, squarelDir: SQ, dataDir: `${bridge.dataDir.toUpperCase()}\\` },
+      realWsDeps({ spawnBridge: spawn.fn, platform: 'win32' }),
+    )
+    cleanups.push(() => same.stop())
+    await same.start()
+    expect(same.state().mode).toBe('attached')
+    await same.stop()
+
+    const other = join(tmpdir(), 'squarel-other-data')
+    const sup = createBridgeSupervisor(
+      { port: bridge.port, squarelDir: SQ, dataDir: other },
+      realWsDeps({ spawnBridge: spawn.fn }),
+    )
+    cleanups.push(() => sup.stop())
+    await sup.start()
+    expect(sup.state().mode).toBe('foreign')
+    expect(sup.state().message).toBe(
+      `Bridge trên cổng ${bridge.port} thuộc bản Squarel khác (dữ liệu ${bridge.dataDir}). Đóng Claude Code hoặc Squarel đang dùng thư mục đó rồi thử lại.`,
+    )
+    expect(spawn.calls).toHaveLength(0)
+    await expect(sup.sendTool('open_in_editor', {}, 'game/hero')).rejects.toThrow(/bản Squarel khác/)
   })
 
   it('the launcher hello declares protocol 2', async () => {

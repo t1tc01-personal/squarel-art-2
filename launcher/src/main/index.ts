@@ -1,6 +1,6 @@
 import { appendFile, mkdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { type EventName, type EventPayload, rigEventSchema } from '../shared/ipc'
@@ -326,16 +326,17 @@ async function startServices(): Promise<IpcHandlers> {
   closeToTray = state.closeToTray
   applyAutostart(state.autostart)
   applyTheme(state.theme)
-  const readPort = async (): Promise<number> => {
-    if (TEST_BRIDGE_PORT !== undefined) return TEST_BRIDGE_PORT
-    if (!state.squarelDir) return DEFAULT_BRIDGE_PORT
+  /** Bridge port and DATA_DIR from the chosen Squarel folder's .env (defaults as Squarel's own config). */
+  const readBridgeEnv = async (): Promise<{ port: number; dataDir?: string }> => {
+    if (!state.squarelDir) return { port: TEST_BRIDGE_PORT ?? DEFAULT_BRIDGE_PORT }
+    let doc: ReturnType<typeof parseEnv> | undefined
     try {
-      const doc = parseEnv(String(await d.fs.readFile(join(state.squarelDir, '.env'), 'utf8')))
-      const n = Number(readVar(doc, 'BRIDGE_PORT'))
-      return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : DEFAULT_BRIDGE_PORT
-    } catch {
-      return DEFAULT_BRIDGE_PORT
-    }
+      doc = parseEnv(String(await d.fs.readFile(join(state.squarelDir, '.env'), 'utf8')))
+    } catch {}
+    const n = Number(doc ? readVar(doc, 'BRIDGE_PORT') : undefined)
+    const port = TEST_BRIDGE_PORT ?? (Number.isInteger(n) && n >= 1 && n <= 65535 ? n : DEFAULT_BRIDGE_PORT)
+    const v = doc ? readVar(doc, 'DATA_DIR') : undefined
+    return { port, dataDir: v ? resolve(state.squarelDir, v) : join(homedir(), 'SquarelArt-data') }
   }
 
   let sup: BridgeSupervisor | undefined
@@ -443,9 +444,13 @@ async function startServices(): Promise<IpcHandlers> {
     void chainBridge(async () => {
       await stopSupervisor()
       if (bridgeStopped || bridgePauses > 0) return
-      supPort = await readPort()
+      const env = await readBridgeEnv()
+      supPort = env.port
       if (!state.squarelDir) return
-      sup = createBridgeSupervisor({ port: supPort, squarelDir: state.squarelDir }, supDeps)
+      sup = createBridgeSupervisor(
+        { port: supPort, squarelDir: state.squarelDir, dataDir: env.dataDir },
+        supDeps,
+      )
       const offPresence = sup.onChange(() => void pushPresence())
       const offRig = sup.onRigEvent((e) => send('rig:event', e))
       unsubscribeBridge = () => {

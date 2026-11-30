@@ -123,6 +123,32 @@ Chọn `electron`, rồi chạy lại `pnpm --dir launcher install`.
 
 Chạy từ source thì launcher lấy phiên bản trong `launcher/package.json` và **không** tự đổi tag của repo.
 
+### Chạy bản thử cạnh bản đã cài
+
+`pnpm dev` mặc định dùng chung trạng thái (`%APPDATA%\SquarelArt Launcher`) với launcher đã cài. Muốn thử code mới mà vẫn giữ bản cài chạy song song, cần tách ba thứ:
+
+| | Bản đã cài | Bản thử |
+|---|---|---|
+| Code Squarel | `%LOCALAPPDATA%\SquarelArt\app` | repo đang làm |
+| `DATA_DIR` (`.env` của từng bản) | thư mục dữ liệu A | thư mục dữ liệu **khác** A |
+| `BRIDGE_PORT` (`.env` của từng bản) | 4321 | cổng khác, ví dụ 4322 |
+| Trạng thái launcher | `%APPDATA%\SquarelArt Launcher` | `%APPDATA%\SquarelArt Launcher (dev)` |
+
+1. Trong `.env` của repo, đặt `DATA_DIR` và `BRIDGE_PORT` khác bản đã cài.
+2. Chạy launcher bằng profile riêng:
+
+   ```powershell
+   $env:SQUAREL_LAUNCHER_PROFILE='dev'; pnpm --dir launcher dev
+   ```
+
+   `SQUAREL_LAUNCHER_PROFILE` là một tên ngắn chữ thường. Nó đổi nơi lưu trạng thái, nhật ký và thư mục "Cài mới" (`%LOCALAPPDATA%\SquarelArt\app-dev`). Công cụ đã cài như Aseprite vẫn dùng chung.
+3. Wizard lần đầu: chọn **Dùng repo đã clone** rồi trỏ vào repo. **Bỏ qua bước kết nối Claude Code**, vì bước này đăng ký lại server `squarel` cho mọi thư mục, đè lên bản đã cài. Claude Code mở trong repo đã dùng bản thử qua `.mcp.json` của repo.
+
+Lưu ý:
+- **Extension Aseprite chỉ nối một bridge.** Cổng nằm trong Aseprite → Squarel → Settings, mặc định 4321 (bản đã cài). Muốn thử "Mở bằng Aseprite" ở bản thử thì đổi sang cổng của bản thử, thử xong đổi lại. Blender làm việc qua file nên không bị ảnh hưởng.
+- **Đừng mở cùng một thư mục dự án ở cả hai bản**, vì hai bridge sẽ cùng ghi vào một art. Tạo dự án riêng cho bản thử, hoặc chép thư mục dự án sang chỗ khác.
+- Nếu launcher gặp bridge của bản kia trên cổng của mình, nó không dùng bridge đó mà báo "Bridge … thuộc bản Squarel khác".
+
 ## Xử lý sự cố
 
 | Triệu chứng | Cách xử lý |
@@ -130,6 +156,7 @@ Chạy từ source thì launcher lấy phiên bản trong `launcher/package.json
 | SmartScreen chặn bộ cài | Bấm **More info → Run anyway**. Bộ cài chưa ký số |
 | Wizard báo không có `winget` | Cài **App Installer** từ Microsoft Store, hoặc cài Git/Node bằng bộ cài chính thức, rồi bấm "Kiểm tra lại" |
 | Cài xong Git/Node mà launcher vẫn báo thiếu | Bấm "Kiểm tra lại". Launcher đọc lại `PATH` từ registry. Nếu vẫn thiếu, đóng hẳn launcher (khay → Thoát) rồi mở lại |
+| Mở bằng Aseprite/Blender báo "Unknown project" hoặc "thuộc bản Squarel khác" | Cổng bridge đang thuộc một bản Squarel khác (thư mục dữ liệu khác), ví dụ Claude Code mở trong repo source. Đóng bản đó, hoặc cho mỗi bản một `BRIDGE_PORT` riêng (xem "Chạy bản thử cạnh bản đã cài") |
 | Panel Kết nối báo bridge tắt | Có thể cổng 4321 đang bị chương trình khác giữ. Xem tab Hệ thống → Health check, hoặc đổi **Cổng bridge** trong Cài đặt |
 | Aseprite không thấy Squarel | Kiểm tra extension đã cài (trang Aseprite → Health check). Extension tự nối lại bridge trong khoảng 10 giây |
 | Claude Code không thấy `squarel` | Hệ thống → Health check → "Claude Code thấy server squarel" → bấm sửa. Hoặc chạy `claude mcp list` |

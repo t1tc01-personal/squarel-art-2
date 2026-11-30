@@ -6,6 +6,8 @@ export type ClientDeps = Pick<Deps, 'connectWs' | 'setTimer' | 'clearTimer'>
 
 export interface BridgeStatus {
   version: string
+  /** The DATA_DIR the bridge serves; absent on bridges older than 0.5. */
+  dataDir?: string
   clients: BridgeClientInfo[]
 }
 
@@ -118,6 +120,7 @@ export class BridgeConnection {
     ref?: unknown
     clients?: unknown
     version?: unknown
+    dataDir?: unknown
   }) {
     if ((m.type === 'rig.rendering' || m.type === 'rig.rendered') && typeof m.ref === 'string') {
       const ref = m.ref.slice(0, 140)
@@ -168,9 +171,10 @@ export class BridgeConnection {
   }
 }
 
-function toStatus(m: { clients?: unknown; version?: unknown }): BridgeStatus {
+function toStatus(m: { clients?: unknown; version?: unknown; dataDir?: unknown }): BridgeStatus {
   const clients = Array.isArray(m.clients) ? (m.clients as BridgeClientInfo[]) : []
-  return { version: String(m.version ?? ''), clients }
+  const dataDir = typeof m.dataDir === 'string' && m.dataDir ? m.dataDir.slice(0, 400) : undefined
+  return { version: String(m.version ?? ''), ...(dataDir ? { dataDir } : {}), clients }
 }
 
 /**
@@ -230,7 +234,8 @@ export function connectBridge(
       return
     }
     if (!settled) {
-      if (m.type === 'status') finish({ kind: 'ok', conn: c, status: toStatus(m as { clients?: unknown }) })
+      if (m.type === 'status')
+        finish({ kind: 'ok', conn: c, status: toStatus(m as { clients?: unknown; dataDir?: unknown }) })
       else if (m.type === 'error')
         finish({ kind: 'foreign', reason: `old or incompatible bridge: ${m.message}` })
       // 'welcome' (reply to hello) is expected and ignored

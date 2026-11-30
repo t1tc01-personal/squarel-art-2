@@ -292,7 +292,12 @@ export class BridgeServer implements EditorHost {
       case 'ping':
         return this.send(c, { type: 'pong' })
       case 'status':
-        return this.send(c, { type: 'status', version: SQUAREL_VERSION, clients: this.clientInfos() })
+        return this.send(c, {
+          type: 'status',
+          version: SQUAREL_VERSION,
+          dataDir: this.ctx.config.dataDir,
+          clients: this.clientInfos(),
+        })
       case 'open': {
         const { p, art } = await this.resolveRef(m.ref)
         const { versionId, doc } = await p.store.readHead(art)

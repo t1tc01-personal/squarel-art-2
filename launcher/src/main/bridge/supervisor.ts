@@ -25,6 +25,7 @@
  * Every async step captures `epoch`; any transition or stop() bumps it so late results are no-ops. At most one
  * probe/connect attempt and one timer exist at a time.
  */
+import { resolve, win32 } from 'node:path'
 import type { BridgeChild, Deps } from '../deps'
 import { type BridgeConnection, bridgeUrl, connectBridge, type RigEvent } from './client'
 import type { BridgeClientInfo, BridgeMode, BridgeState } from './types'
@@ -33,6 +34,8 @@ export interface BridgeSupervisorOptions {
   port: number
   token?: string
   squarelDir: string
+  /** The launcher's DATA_DIR: a running bridge that reports another one belongs to another Squarel copy. */
+  dataDir?: string
   pollMs?: number
   foreignRetryMs?: number
 }
@@ -95,6 +98,10 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
   const pollMs = opts.pollMs ?? 5000
   const foreignRetryMs = opts.foreignRetryMs ?? 30_000
   const url = bridgeUrl(port, opts.token)
+  const norm = (p: string) => (d.platform === 'win32' ? win32.resolve(p).toLowerCase() : resolve(p))
+  /** A bridge that does not say (older Squarel) or names our own DATA_DIR is ours to use. */
+  const sameDir = (theirs: string | undefined) =>
+    !opts.dataDir || !theirs || norm(theirs) === norm(opts.dataDir)
 
   let st: BridgeState = { mode: 'down', port, clients: [], since: d.now().toISOString() }
   const listeners = new Set<(s: BridgeState) => void>()
@@ -176,7 +183,15 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
         return
       }
       abortAttempt = undefined
-      if (r.kind === 'ok') {
+      if (r.kind === 'ok' && !sameDir(r.status.dataDir)) {
+        r.conn.close()
+        set(
+          'foreign',
+          [],
+          `Bridge trên cổng ${port} thuộc bản Squarel khác (dữ liệu ${r.status.dataDir}). Đóng Claude Code hoặc Squarel đang dùng thư mục đó rồi thử lại.`,
+        )
+        schedule(foreignRetryMs, probe)
+      } else if (r.kind === 'ok') {
         spawnFailures = 0
         use(r.conn, r.status.clients, 'attached', e)
       } else if (r.kind === 'refused') {
@@ -360,7 +375,10 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
     },
 
     sendTool(name, input, ref) {
-      if (!conn) return Promise.reject(new Error('Bridge chưa kết nối'))
+      if (!conn)
+        return Promise.reject(
+          new Error(st.mode === 'foreign' && st.message ? st.message : 'Bridge chưa kết nối'),
+        )
       return conn.tool(name, input, toolTimeoutMs(name), ref)
     },
   }

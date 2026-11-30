@@ -70,6 +70,20 @@ describe('appPaths', () => {
     expect(p.toolsDir('aseprite')).toBe(join('x', 'L', 'SquarelArt', 'tools', 'aseprite'))
   })
 
+  it('SQUAREL_LAUNCHER_PROFILE keeps a second launcher apart (state, logs, fresh install), sharing tools', () => {
+    const env = { APPDATA: join('x', 'R'), LOCALAPPDATA: join('x', 'L') }
+    const p = appPaths({ ...env, SQUAREL_LAUNCHER_PROFILE: 'dev' })
+    expect(p.stateFile).toBe(join('x', 'R', 'SquarelArt Launcher (dev)', 'state.json'))
+    expect(p.userIntegrations).toBe(join('x', 'R', 'SquarelArt Launcher (dev)', 'integrations'))
+    expect(p.defaultInstall).toBe(join('x', 'L', 'SquarelArt', 'app-dev'))
+    expect(p.toolsDir('aseprite')).toBe(join('x', 'L', 'SquarelArt', 'tools', 'aseprite'))
+    // anything that is not a short plain name is ignored, never turned into a path
+    for (const bad of ['', '..', 'a/b', 'a\\b', 'Dev', 'x'.repeat(21)])
+      expect(appPaths({ ...env, SQUAREL_LAUNCHER_PROFILE: bad }).stateFile).toBe(
+        join('x', 'R', 'SquarelArt Launcher', 'state.json'),
+      )
+  })
+
   it('throws a clear error when the variables are missing', () => {
     expect(() => appPaths({ LOCALAPPDATA: 'x' })).toThrow(/APPDATA/)
     expect(() => appPaths({ APPDATA: 'x' })).toThrow(/LOCALAPPDATA/)
