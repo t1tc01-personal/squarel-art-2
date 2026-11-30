@@ -31,6 +31,7 @@ import type { BridgeState } from './bridge/types'
 import { type CheckCtx, ON_DEMAND_CHECKS, runChecks } from './checks/runner'
 import type { Deps } from './deps'
 import { type EnvDoc, maskSecret, parseEnv, readVar, serializeEnv, setVar } from './env-store'
+import { readSquarelFormat } from './format-lock'
 import { readLogs } from './logs'
 import { appPaths } from './paths'
 import { buildPresence } from './presence'
@@ -53,6 +54,7 @@ import type { Latest } from './versions'
 import {
   artDetail,
   artDirOf,
+  artLockOf,
   artPreview,
   artRefs,
   createWorkspace,
@@ -633,7 +635,7 @@ export function createIpcHandlers(ctx: IpcContext): IpcHandlers {
   }
   async function wsCtx(): Promise<WorkspaceCtx> {
     const s = await getState()
-    return wsCtxFor(s, await readEnv(s))
+    return { ...wsCtxFor(s, await readEnv(s)), format: await readSquarelFormat(d, s.squarelDir) }
   }
   /** One write at a time (unique ids, index files); WorkspaceError messages reach the user. */
   let wsChain: Promise<unknown> = Promise.resolve()
@@ -738,12 +740,20 @@ export function createIpcHandlers(ctx: IpcContext): IpcHandlers {
       }
     },
     'arts:openWith': async ({ ref, app, animation }) => {
-      const dir = await artDirOf(await wsCtx(), ref)
+      const wc = await wsCtx()
+      const dir = await artDirOf(wc, ref)
       if (!dir) throw new IpcError('Không tìm thấy art này')
       if (app === 'folder') {
         ctx.showItemInFolder(join(dir, 'project.json'))
         return undefined
       }
+      const lock = await artLockOf(wc, ref)
+      if (lock)
+        throw new IpcError(
+          lock.minVersion
+            ? `Art này cần Squarel ≥ ${lock.minVersion} để sửa`
+            : 'Art này cần bản Squarel mới hơn để sửa',
+        )
       const s = await getState()
       const env = await readEnv(s)
       const name = app === 'blender' ? 'Blender' : 'Aseprite'

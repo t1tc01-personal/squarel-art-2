@@ -1005,6 +1005,43 @@ describe('links (real temp folders)', () => {
   })
 })
 
+describe('format marks (art or project saved by a newer Squarel)', () => {
+  const files = (cfg: Record<string, unknown> = {}) => ({
+    [`${DATA}\\workspaces\\a.json`]: json({ schema: 1, id: 'a', name: 'A', folder: 'D:\\a' }),
+    'D:\\a\\.squarel\\project.json': json({ schema: 1, id: 'a', name: 'A', ...cfg }),
+    ...art('plain', '2026-01-01T00:00:00Z', 'D:\\a'),
+    'D:\\a\\squarel_art\\new\\project.json': json({
+      slug: 'new',
+      name: 'New',
+      updatedAt: '2026-01-02T00:00:00Z',
+      head: 'v000001',
+      format: 2,
+      minVersion: '0.9.0',
+    }),
+  })
+
+  it('marks the art a newer format saved, and only that art', async () => {
+    const w = world(files())
+    const d = await getWorkspace(w.ctx, 'a')
+    expect(d.arts.find((x) => x.slug === 'new')?.locked).toEqual({ minVersion: '0.9.0' })
+    expect(d.arts.find((x) => x.slug === 'plain')?.locked).toBeUndefined()
+    expect(d.locked).toBeUndefined()
+    const known = await getWorkspace({ ...w.ctx, format: { format: 2, features: {} } }, 'a')
+    expect(known.arts.find((x) => x.slug === 'new')?.locked).toBeUndefined()
+  })
+
+  it('a project saved by a newer format is marked and its settings are not rewritten', async () => {
+    const w = world(files({ format: 2, minVersion: '0.9.0', extra: 1 }))
+    const before = await w.read('D:\\a\\.squarel\\project.json')
+    expect((await getWorkspace(w.ctx, 'a')).locked).toEqual({ minVersion: '0.9.0' })
+    expect((await listWorkspaces(w.ctx))[0]?.locked).toEqual({ minVersion: '0.9.0' })
+    await expect(updateWorkspace(w.ctx, 'a', { name: 'X' })).rejects.toThrow(
+      'Dự án này được lưu bởi Squarel mới hơn; cập nhật Squarel để đổi cài đặt',
+    )
+    expect(await w.read('D:\\a\\.squarel\\project.json')).toBe(before)
+  })
+})
+
 describe('rigs across projects', () => {
   const index = (id: string, folder: string) => ({
     [`${DATA}\\workspaces\\${id}.json`]: json({

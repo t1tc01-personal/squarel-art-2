@@ -1079,6 +1079,32 @@ describe('arts with a rig: info, preview, detail and open-with', () => {
       input: { animation: 'jump' },
       ref: 'a/cat',
     })
+
+    // An art saved by a newer Squarel: no editor, the folder still opens.
+    const catJson = join(ARTS, 'cat', 'project.json')
+    const locked = withAseprite({
+      files: {
+        ...rigFiles(),
+        [catJson]: JSON.stringify({
+          name: 'Cat',
+          updatedAt: '2026-01-03T00:00:00Z',
+          head: 'v000002',
+          format: 2,
+          minVersion: '0.9.0',
+        }),
+        [BLENDER]: '',
+        [join(SQ, '.env')]: env,
+        [join(SQ, 'integrations', 'blender', 'integration.json')]: BLENDER_MANIFEST,
+      },
+    })
+    await locked.h.handle('state:set', APP, { selected: ['aseprite', 'blender'] })
+    for (const app of ['aseprite', 'blender'] as const)
+      await expect(locked.h.handle('arts:openWith', APP, { ref: 'a/cat', app })).rejects.toThrow(
+        'Art này cần Squarel ≥ 0.9.0 để sửa',
+      )
+    expect(locked.bridgeTools).toEqual([])
+    await locked.h.handle('arts:openWith', APP, { ref: 'a/cat', app: 'folder' })
+    expect(locked.revealed.at(-1)).toBe(catJson)
   })
 })
 

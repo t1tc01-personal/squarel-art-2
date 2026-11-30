@@ -365,6 +365,13 @@ export const workspacePatchSchema = z.strictObject({
 })
 export type WorkspacePatch = z.infer<typeof workspacePatchSchema>
 
+const formatLockSchema = z.object({
+  minVersion: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/)
+    .optional(),
+})
+
 /** One art (a Squarel "project"); `thumb` is a data:image/png URL of <folder>/squarel_art/<slug>/thumb.png. */
 export const artViewSchema = z.object({
   slug: str(64),
@@ -387,6 +394,8 @@ export const artViewSchema = z.object({
       openInBlender: z.boolean(),
     })
     .optional(),
+  /** Saved by a Squarel newer than the chosen one (format marks): view and export only. */
+  locked: formatLockSchema.optional(),
 })
 export type ArtView = z.infer<typeof artViewSchema>
 
@@ -480,6 +489,8 @@ export const workspaceSummarySchema = z.object({
   sessions: z.number().int().min(0),
   /** A live session declares this id for another folder (art home): that folder. */
   duplicate: str(1000).optional(),
+  /** `.squarel/project.json` saved by a Squarel newer than the chosen one: settings stay as they are. */
+  locked: formatLockSchema.optional(),
 })
 export type WorkspaceSummary = z.infer<typeof workspaceSummarySchema>
 

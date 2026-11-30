@@ -26,6 +26,7 @@ import {
   type WorkspaceSummary,
 } from '../shared/ipc'
 import type { Deps, DetachedSpec } from './deps'
+import { BASE_FORMAT, formatLock, type SquarelFormat } from './format-lock'
 import { type LiveSession, liveSessions, sessionSubtitle } from './presence'
 import { SAFE_PATH_ITEM, terminalArgvWith } from './setup'
 import { system32 } from './system-root'
@@ -58,6 +59,8 @@ export interface WorkspaceCtx {
    * pick dialog in this session. A new workspace folder may also be a new folder right inside one.
    */
   chosen(path: string): boolean
+  /** What the chosen Squarel can write (format.json); missing = format 1, no features. */
+  format?: SquarelFormat
 }
 
 /** The workspace config in `.squarel/project.json`, normalized (unknown fields live in `raw`). */
@@ -575,7 +578,11 @@ interface ArtMeta {
   purpose?: string
   head: string
   updatedAt: string
+  /** Format mark fields of project.json, kept raw for formatLock. */
+  mark?: { format?: unknown; features?: unknown; minVersion?: unknown }
 }
+
+const artLock = (ctx: WorkspaceCtx, a: ArtMeta) => formatLock(a.mark, ctx.format ?? BASE_FORMAT)
 
 const artsDirOf = (folder: string) => join(folder, ART_DIR)
 /** Art of Squarel before the move into project folders (Art cũ). */
@@ -599,6 +606,9 @@ async function readArtsIn(ctx: WorkspaceCtx, dir: string): Promise<ArtMeta[]> {
         ...(typeof raw.purpose === 'string' ? { purpose: raw.purpose.slice(0, 20) } : {}),
         head: VERSION_ID.test(raw.head) ? raw.head : '',
         updatedAt: raw.updatedAt.slice(0, 40),
+        ...('format' in raw || 'features' in raw
+          ? { mark: { format: raw.format, features: raw.features, minVersion: raw.minVersion } }
+          : {}),
       })
     } catch {
       /* broken art: skip */
@@ -863,6 +873,16 @@ export async function artDirOf(ctx: WorkspaceCtx, ref: string): Promise<string |
   return a ? join(a.artsDir, a.art.slug) : undefined
 }
 
+/** Set when this art, or its whole project, was saved by a Squarel newer than the chosen one. */
+export async function artLockOf(
+  ctx: WorkspaceCtx,
+  ref: string,
+): Promise<{ minVersion?: string } | undefined> {
+  const a = await artByRef(ctx, ref)
+  if (!a) return undefined
+  return artLock(ctx, a.art) ?? projectLock(ctx, await readConfig(ctx.d, a.entry.folder))
+}
+
 /** preview.png (≤ 1 MB, inside the art) as a data URL, with its frame layout and tags. */
 export async function artPreview(ctx: WorkspaceCtx, ref: string): Promise<ArtPreview | null> {
   const a = await artByRef(ctx, ref)
@@ -980,7 +1000,9 @@ async function docSize(
 
 async function artView(ctx: WorkspaceCtx, artsDir: string, a: ArtMeta, withSize: boolean): Promise<ArtView> {
   const thumb = await thumbIn(ctx, artsDir, a.slug)
+  const locked = artLock(ctx, a)
   return {
+    ...(locked ? { locked } : {}),
     slug: a.slug,
     name: a.name,
     ...(a.purpose ? { purpose: a.purpose } : {}),
@@ -1023,9 +1045,22 @@ export function sessionTitle(folder: string, cwd: string): string {
   return relative(folder, full).replace(/\\/g, '/') || lastName(folder)
 }
 
-function base(e: IndexEntry, c: ConfigRead, arts: ArtMeta[], sessions: number, duplicate?: string) {
+function projectLock(ctx: WorkspaceCtx, c: ConfigRead) {
+  return c.status === 'ok' ? formatLock(c.raw, ctx.format ?? BASE_FORMAT) : undefined
+}
+
+function base(
+  ctx: WorkspaceCtx,
+  e: IndexEntry,
+  c: ConfigRead,
+  arts: ArtMeta[],
+  sessions: number,
+  duplicate?: string,
+) {
   const cfg = c.status === 'ok' ? c.cfg : undefined
+  const locked = projectLock(ctx, c)
   return {
+    ...(locked ? { locked } : {}),
     id: e.id,
     name: cfg?.name ?? e.name,
     folder: e.folder,
@@ -1047,7 +1082,14 @@ export async function listWorkspaces(ctx: WorkspaceCtx): Promise<WorkspaceSummar
     const mine = await readArts(ctx, e.folder)
     const recent = await Promise.all(mine.slice(0, 3).map((a) => artView(ctx, artsDirOf(e.folder), a, false)))
     out.push({
-      ...base(e, await readConfig(ctx.d, e.folder), mine, counts.get(e.id) ?? 0, duplicateFolder(live, e)),
+      ...base(
+        ctx,
+        e,
+        await readConfig(ctx.d, e.folder),
+        mine,
+        counts.get(e.id) ?? 0,
+        duplicateFolder(live, e),
+      ),
       recent,
     })
   }
@@ -1075,7 +1117,7 @@ async function detail(ctx: WorkspaceCtx, e: IndexEntry): Promise<WorkspaceDetail
     subtitle: sessionSubtitle(s, ctx.d.now().getTime()).slice(0, 300),
   }))
   return {
-    ...base(e, c, mine, live.length, duplicateFolder(all, e)),
+    ...base(ctx, e, c, mine, live.length, duplicateFolder(all, e)),
     sessionList,
     brief: cfg?.brief ?? '',
     defaults: cfg?.defaults ?? {},
@@ -1238,6 +1280,8 @@ export async function updateWorkspace(
   if (c.status === 'broken')
     throw new WorkspaceError('File .squarel/project.json bị hỏng; sửa nó rồi thử lại')
   if (c.cfg.id !== id) throw new WorkspaceError('Thư mục này giờ chứa một dự án khác; gỡ rồi thêm lại')
+  if (projectLock(ctx, c))
+    throw new WorkspaceError('Dự án này được lưu bởi Squarel mới hơn; cập nhật Squarel để đổi cài đặt')
   const newId = patch.id ?? id
   if (newId !== id) {
     if (!WORKSPACE_ID.test(newId))
