@@ -141,6 +141,8 @@ export function detectOutline(part: PartImage): number | null {
       counts.set(v, (counts.get(v) ?? 0) + 1)
       total++
     }
+  // Nothing inside the edge (a part 1–2 px thick): peeling an outline would erase the whole part.
+  if (innerTotal === 0) return null
   let best: number | null = null
   let n = 0
   for (const [v, c] of counts) if (c > n) [best, n] = [v, c]

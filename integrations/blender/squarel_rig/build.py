@@ -115,7 +115,7 @@ def sync_parts(parts, root, canvas, sockets=None):
         for p in ready:
             b = eb.new(p['id'])
             b.head = canvas_to_world(canvas, *p['joint'])
-            up = p['id'] in ('torso', 'head')
+            up = p.get('up', p['id'] in ('torso', 'head'))
             b.tail = b.head + Vector((0, 0, 2 if up else -2))
             b.align_roll(Vector((0, 1, 0)))
             b.parent = eb.get(p['parent']) if p['parent'] and p['parent'] in eb else eb[ROOT]
@@ -146,8 +146,12 @@ def sync_parts(parts, root, canvas, sockets=None):
         ob['squarel_mi'] = mi.name
         bpy.context.scene.collection.objects.link(ob)
         ob.parent = arm
-        ob.parent_type = 'BONE'
-        ob.parent_bone = p['id']
+        if p.get('static'):
+            # A shadow: hangs from the armature object, so no bone turn and no root bob moves it.
+            ob.parent_type = 'OBJECT'
+        else:
+            ob.parent_type = 'BONE'
+            ob.parent_bone = p['id']
         bpy.context.view_layer.update()
         ob.matrix_world = Matrix.Translation(canvas_to_world(canvas, p['x'], p['y'], -p['order'] * 0.5))
     arm.data.pose_position = 'POSE'

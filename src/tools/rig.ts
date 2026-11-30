@@ -9,6 +9,7 @@ import { buildMannequin } from '../core/rig/mannequin.ts'
 import { resolveMotion } from '../core/rig/motion.ts'
 import { checkMotion, mannequinRig, renderPoseSheet } from '../core/rig/motion-draft.ts'
 import { deriveFarSide, type PreparedRig, prepareRig } from '../core/rig/parts.ts'
+import { splitParts } from '../core/rig/split.ts'
 import { checkTemplate } from '../core/rig/template-check.ts'
 import {
   groundOf,
@@ -25,6 +26,7 @@ import {
 } from '../shared/rig.ts'
 import type { PixelDoc } from '../shared/types.ts'
 import { withLock } from '../store/fsutil.ts'
+import { slugify } from '../store/store.ts'
 import { artArg, artSlug, artStore, NO_PROJECT_TEXT } from './common.ts'
 import {
   findMotion,
@@ -45,6 +47,7 @@ import {
   rigRunner,
   runRigJob,
   writeRigSpec,
+  writeSplit,
 } from './rig-pipeline.ts'
 import { defineTool, type ToolContext, type ToolDef, ToolError, type ToolImage } from './types.ts'
 
@@ -60,9 +63,14 @@ const rigPreviewArg = z
   .default(0)
   .describe('Size (px, longest side) of a sprite-sheet preview; 0 = none (default).')
 
-function prepare(doc: PixelDoc, template: RigTemplate, keep?: Parameters<typeof prepareRig>[2]): PreparedRig {
+function prepare(
+  doc: PixelDoc,
+  template: RigTemplate,
+  keep?: Parameters<typeof prepareRig>[2],
+  given?: Parameters<typeof prepareRig>[3],
+): PreparedRig {
   try {
-    return prepareRig(doc, template, keep)
+    return prepareRig(doc, template, keep, given)
   } catch (e) {
     throw new ToolError('INVALID', (e as Error).message)
   }
@@ -211,7 +219,12 @@ export const rigTools: ToolDef<any>[] = [
         })
         .optional()
         .describe('Create a new grey mannequin parts art of this height instead of using `art`.'),
-      template: z.string().default('humanoid-side').describe('Rig template (rig_templates lists them).'),
+      template: z
+        .string()
+        .optional()
+        .describe(
+          'Skeleton (rig_templates lists them). Default: the one rig_split used, else humanoid-side.',
+        ),
       rebuild: z
         .boolean()
         .optional()
@@ -219,14 +232,20 @@ export const rigTools: ToolDef<any>[] = [
     }),
     async handler(ctx, i) {
       rigRunner(ctx)
-      const template = loadTemplate(i.template, tplDir(ctx))
       const store = artStore(ctx)
       let slug: string
+      let template: RigTemplate
+      let split: Awaited<ReturnType<typeof readSplit>>
       if (i.mannequin) {
+        template = loadTemplate(i.template ?? 'humanoid-side', tplDir(ctx))
         const name = i.mannequin.name ?? 'character'
         const doc = buildMannequin(template, i.mannequin.height, name)
         slug = (await store.createProject({ name, doc, source: ctx.source })).slug
-      } else slug = await artSlug(ctx, i.art)
+      } else {
+        slug = await artSlug(ctx, i.art)
+        split = await readSplit(ctx, slug)
+        template = loadTemplate(i.template ?? split?.template ?? 'humanoid-side', tplDir(ctx))
+      }
       return withRigLock(ctx, slug, async () => {
         const old = await readRigSpec(ctx, slug)
         if (old && !i.rebuild) throw new ToolError('CONFLICT', 'rig exists: use rig_render, or rebuild: true')
@@ -254,7 +273,7 @@ export const rigTools: ToolDef<any>[] = [
           )
           warnings.push(...derived.warnings)
         }
-        const prepared = prepare(head.doc, template)
+        const prepared = prepare(head.doc, template, undefined, split?.joints)
         const result = await runRigJob(
           ctx,
           slug,
@@ -700,12 +719,103 @@ export const rigTools: ToolDef<any>[] = [
 
 /** The art's own figure when its layers are named after the template's parts, else the 64 px mannequin. */
 async function unriggedFigure(ctx: ToolContext, slug: string, template: RigTemplate): Promise<PreparedRig> {
+  const joints = (await readSplit(ctx, slug))?.joints
   try {
-    return prepareRig((await artStore(ctx).readHead(slug)).doc, template)
-  } catch {
+    return prepareRig((await artStore(ctx).readHead(slug)).doc, template, undefined, joints)
+  } catch (e) {
+    if (!template.mannequin) throw new ToolError('INVALID', `${slug}: ${(e as Error).message}`)
     return mannequinRig(template)
   }
 }
+
+/** Evenly spaced bright hues, one per part, for the rig_split preview. */
+function partHues(n: number): [number, number, number][] {
+  return Array.from({ length: n }, (_, i) => {
+    const h = (i * 360) / n
+    const f = (k: number) => {
+      const x = (k + h / 60) % 6
+      return Math.round(255 * (1 - 0.75 * Math.max(0, Math.min(x, 4 - x, 1))))
+    }
+    return [f(5), f(3), f(1)]
+  })
+}
+
+const pointArg = z.tuple([z.number(), z.number()])
+
+const rigSplitTool = defineTool({
+  name: 'rig_split',
+  title: 'Cut a picture into rig parts',
+  description: [
+    'Cut a picture drawn in one piece (an AI image, a photo conversion) into a parts art with one layer per skeleton part, ready for rig_create. The picture itself is not changed; the parts art is "<art>-parts" (splitting again updates it).',
+    'First look at the art with canvas_view (coords: true, size ≥ 512). For each part give a polygon around it and its joint (where it turns: shoulder of a wing, base of the neck or tail, hip of a leg), in art pixels. List parts front-most first: a pixel goes to the first polygon holding its centre; pixels no polygon holds go to the nearest part.',
+    'Each parent also keeps its child pixels within `overlap` px of the joint, so turning opens no hole. Check the returned colour map yourself and split again with better polygons when a part took pixels it should not; do not ask the user.',
+  ].join(' '),
+  input: z.object({
+    art: artArg,
+    template: z.string().describe('Skeleton id (rig_template_write / rig_templates)'),
+    parts: z
+      .array(
+        z.object({
+          id: z.string(),
+          polygon: z.array(pointArg).min(3).max(64),
+          joint: pointArg,
+        }),
+      )
+      .min(1)
+      .max(40),
+    overlap: z.number().int().min(0).max(16).default(4),
+    into: z.string().optional().describe('Name of the parts art (default "<art>-parts")'),
+  }),
+  async handler(ctx, i) {
+    const store = artStore(ctx)
+    const slug = await artSlug(ctx, i.art)
+    const template = loadTemplate(i.template, tplDir(ctx))
+    const { doc } = await store.readHead(slug)
+    let r: ReturnType<typeof splitParts>
+    try {
+      r = splitParts(doc, template, i.parts, { overlap: i.overlap })
+    } catch (e) {
+      throw new ToolError('INVALID', `not split: ${(e as Error).message}`)
+    }
+    const info = await store.info(slug)
+    const target = slugify(i.into ?? `${slug}-parts`)
+    const name = i.into ?? `${info.name} · parts`
+    r.doc.meta = { ...r.doc.meta, title: name }
+    if (await store.hasProject(target)) {
+      const head = await store.readHead(target)
+      await store.commit(target, {
+        baseVersion: head.versionId,
+        doc: r.doc,
+        source: ctx.source,
+        label: `rig_split from ${slug}`,
+      })
+    } else await store.createProject({ name, doc: r.doc, source: ctx.source, slug: target })
+    const joints = Object.fromEntries(i.parts.map((p) => [p.id, p.joint]))
+    await writeSplit(ctx, target, { template: template.id, joints })
+    ctx.session.activeProject = target
+
+    const hues = partHues(i.parts.length)
+    const rgba = new Uint8ClampedArray(doc.width * doc.height * 4)
+    r.owner.forEach((k, j) => {
+      if (k >= 0) rgba.set([...hues[k], 255], j * 4)
+    })
+    const map = renderRGBA({ data: rgba, width: doc.width, height: doc.height }, { maxSide: 512 })
+    const legend = i.parts.map((p, k) => `${p.id} = rgb(${hues[k].join(',')})`).join(', ')
+    const counts = i.parts.map((p) => `${p.id} ${r.counts[p.id]} px`).join(', ')
+    const lines = [
+      `Split ${slug} into ${target} (${i.parts.length} parts): ${counts}.`,
+      ...(r.unowned ? [`${r.unowned} px no polygon held went to the nearest part.`] : []),
+      ...r.warnings.map((w) => `Warning: ${w}`),
+      `Colour map: ${legend}.`,
+      `Next: rig_create { art: "${target}" } (skeleton ${template.id} and these joints are used).`,
+    ]
+    return {
+      text: lines.join('\n'),
+      images: [{ png: encodePng(map), alt: `parts of ${target}` }],
+      data: { art: target, counts: r.counts },
+    }
+  },
+})
 
 /** One rig job at a time per parts art: parallel calls would race on rig.blend and rig.json. */
 async function withRigLock<T>(ctx: ToolContext, slug: string, fn: () => Promise<T>): Promise<T> {
@@ -714,3 +824,5 @@ async function withRigLock<T>(ctx: ToolContext, slug: string, fn: () => Promise<
   // A Blender job may run for minutes: wait that long, and never break a live holder's lock early.
   return withLock(join(dir, '.lock'), fn, { staleMs: 15 * 60_000, timeoutMs: 15 * 60_000 })
 }
+
+rigTools.push(rigSplitTool)

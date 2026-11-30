@@ -113,6 +113,11 @@ describe('outline', () => {
     expect(detectOutline(p)).toBeNull()
   })
 
+  it('a part only 1–2 px thick has no outline: peeling it would erase it (a shadow, a tail tip)', () => {
+    const shadow: PartImage = { id: 'shadow', x: 0, y: 0, w: 17, h: 2, px: new Uint8Array(34).fill(k) }
+    expect(detectOutline(shadow)).toBeNull()
+  })
+
   it('peel keeps the helmet visor slit', () => {
     const head = parts.find((p) => p.id === 'head')!
     const peeled = peelOutline(head, k)

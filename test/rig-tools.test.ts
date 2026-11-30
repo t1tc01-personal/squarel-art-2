@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { celKey } from '../src/core/codec.ts'
 import { addLayer, normalizeCels } from '../src/core/doc.ts'
-import { CREATURE_TEMPLATE, creatureDoc, knightDoc } from '../src/core/rig/samples.ts'
+import { CREATURE_SPLIT, CREATURE_TEMPLATE, creatureOnePiece, knightDoc } from '../src/core/rig/samples.ts'
 import { silentLogger } from '../src/log.ts'
 import { MockProvider } from '../src/providers/mock.ts'
 import { RigSpecSchema } from '../src/shared/rig.ts'
@@ -92,6 +92,46 @@ describe('rig_template_write', () => {
     await expectCode(call('rig_template_write', { template: { ...blob(), name: 'B2' } }), 'CONFLICT')
     await call('rig_template_write', { template: { ...blob(), name: 'B2' }, overwrite: true })
     expect(JSON.parse(readFileSync(tplFile('blob'), 'utf8')).name).toBe('B2')
+  })
+})
+
+describe('rig_split', () => {
+  it('cuts a one-piece picture into a parts art, leaves the picture alone; rig_create uses its skeleton and joints', async () => {
+    await call('rig_template_write', { template: structuredClone(CREATURE_TEMPLATE) })
+    const pic = await addArt('blob', creatureOnePiece())
+    const r = await call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT })
+    expect(r.text).toMatch(
+      /^Split blob into blob-parts \(4 parts\): wing 72 px, foot 24 px, body 144 px, shadow 34 px\./,
+    )
+    expect(r.images?.[0].alt).toBe('parts of blob-parts')
+    expect((await ctx.arts!.readHead(pic)).versionId).toBe('v000001')
+    const parts = (await ctx.arts!.readHead('blob-parts')).doc
+    expect(parts.layers.map((l) => l.name)).toEqual(['shadow', 'foot', 'body', 'wing'])
+    expect(JSON.parse(readFileSync(rigFile('blob-parts', 'split.json'), 'utf8'))).toMatchObject({
+      template: 'blob',
+      joints: { wing: [15, 7] },
+    })
+
+    await call('rig_create', { art: 'blob-parts' })
+    const spec = RigSpecSchema.parse(JSON.parse(readFileSync(rigFile('blob-parts', 'rig.json'), 'utf8')))
+    expect(spec.template).toBe('blob')
+    const wing = fake.jobs[0].parts!.find((p) => p.id === 'wing')!
+    expect(wing.joint).toEqual([15 + spec.offset[0], 7 + spec.offset[1]])
+    expect(fake.jobs[0].parts!.find((p) => p.id === 'shadow')).toMatchObject({ static: true })
+  })
+
+  it('splitting again updates the same parts art; a wrong split writes nothing', async () => {
+    await call('rig_template_write', { template: structuredClone(CREATURE_TEMPLATE) })
+    const pic = await addArt('blob', creatureOnePiece())
+    await call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT })
+    await call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT, overlap: 0 })
+    expect((await ctx.arts!.readHead('blob-parts')).versionId).toBe('v000002')
+    await expectCode(
+      call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT.slice(1) }),
+      'INVALID',
+    )
+    expect((await ctx.arts!.readHead('blob-parts')).versionId).toBe('v000002')
+    expect(await ctx.arts!.hasProject('blob-parts-2')).toBe(false)
   })
 })
 

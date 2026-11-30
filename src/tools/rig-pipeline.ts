@@ -107,6 +107,9 @@ function partPngs(prepared: PreparedRig, dir: string): NonNullable<RigJob['parts
       h: p.h,
       joint: prepared.joints[p.id],
       idColor: p.idColor,
+      // The bone points from the joint toward the part (cosmetic in Blender: rotations stay in plane).
+      up: p.y + p.h / 2 < prepared.joints[p.id][1],
+      ...(p.static ? { static: true } : {}),
     }
   })
 }

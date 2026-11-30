@@ -2,7 +2,7 @@
 
 > File này được sinh bởi `pnpm docs:tools` từ schema zod trong `src/tools`. Đừng sửa tay.
 
-Tổng cộng **50 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
+Tổng cộng **52 tool**. Mọi tool art đều nhận `art` (id của art trong dự án này, mặc định là art đang mở bằng art_open / art_create) nếu có liên quan.
 
 ## `art_list` — List arts
 
@@ -501,7 +501,7 @@ Rig a parts art (one layer per body part, named like the template: torso, head, 
 |---|---|---|---|
 | `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
 | `mannequin` | object |  | Create a new grey mannequin parts art of this height instead of using `art`. |
-| `template` | string |  | Rig template (rig_templates lists them). (mặc định `"humanoid-side"`) |
+| `template` | string |  | Skeleton (rig_templates lists them). Default: the one rig_split used, else humanoid-side. |
 | `rebuild` | boolean |  | Rebuild an existing rig from scratch (the old rig.blend goes to rig/history/). |
 
 ## `rig_render` — Render the rig
@@ -563,6 +563,28 @@ Open this art's rig.blend in the Blender window (a sprites art opens its parts r
 List rig templates and the layer names a parts art needs for each.
 
 _chỉ đọc_
+
+## `rig_template_write` — Write a rig skeleton
+
+Write the skeleton (rig template) for any creature: dragon, horse, slime, bird… Then rig_split cuts the art into these parts and rig_create rigs it. With `example` read a built-in skeleton to learn the format. Each part: id (lowercase, a-z0-9_), parent (null = hangs from the root), joint rule (top/bottom/hip; rig_split gives the real joint points), order (draw order, higher = in front), static: true for a shadow or anything that must stay on the ground. `root`: the body part everything hangs from. `ground`: the parts that touch the ground (feet; they set the pivot). `limits`: degrees each part may turn, relative to its parent. Name parts by role: torso, neck, head, jaw, wing_f/wing_b (near/far side), leg_f/leg_b, tail_1..tail_3, shadow. A front view (S/N) usually needs its own skeleton with left/right parts (wing_l, wing_r). Saved in the project (.squarel/rig-templates/<id>.json) and shared by every view of the creature. Decide the parts yourself from the picture; do not ask the user.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `example` | string |  | Built-in skeleton id to read as an example |
+| `template` | object |  | The skeleton, schema 1 |
+| `overwrite` | boolean |  | Replace this project's skeleton with the same id |
+
+## `rig_split` — Cut a picture into rig parts
+
+Cut a picture drawn in one piece (an AI image, a photo conversion) into a parts art with one layer per skeleton part, ready for rig_create. The picture itself is not changed; the parts art is "<art>-parts" (splitting again updates it). First look at the art with canvas_view (coords: true, size ≥ 512). For each part give a polygon around it and its joint (where it turns: shoulder of a wing, base of the neck or tail, hip of a leg), in art pixels. List parts front-most first: a pixel goes to the first polygon holding its centre; pixels no polygon holds go to the nearest part. Each parent also keeps its child pixels within `overlap` px of the joint, so turning opens no hole. Check the returned colour map yourself and split again with better polygons when a part took pixels it should not; do not ask the user.
+
+| Tham số | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `art` | string |  | Art id in this project. Defaults to the art opened with art_open / art_create. |
+| `template` | string | ✓ | Skeleton id (rig_template_write / rig_templates) |
+| `parts` | object[] | ✓ |  |
+| `overlap` | integer |  |  (mặc định `4`) |
+| `into` | string |  | Name of the parts art (default "<art>-parts") |
 
 ## Preset xuất file
 

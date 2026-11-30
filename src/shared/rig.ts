@@ -162,6 +162,10 @@ export interface RigJobPart {
   h: number
   joint: [number, number]
   idColor: [number, number, number]
+  /** Bone points up from the joint (the part lies above it). Missing: torso and head only. */
+  up?: boolean
+  /** The plane hangs from the armature object, not a bone: it never turns or bobs. */
+  static?: boolean
 }
 
 export interface RigJobAction {

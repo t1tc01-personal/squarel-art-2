@@ -9,7 +9,7 @@ import { decodePng, encodePng } from '../src/core/png.ts'
 import { resolveMotion } from '../src/core/rig/motion.ts'
 import { type PreparedRig, prepareRig } from '../src/core/rig/parts.ts'
 import { composeRigFrame } from '../src/core/rig/post.ts'
-import { knightDoc } from '../src/core/rig/samples.ts'
+import { CREATURE_SPLIT, CREATURE_TEMPLATE, creatureOnePiece, knightDoc } from '../src/core/rig/samples.ts'
 import { silentLogger } from '../src/log.ts'
 import { MockProvider } from '../src/providers/mock.ts'
 import { createBlenderRunner, findBlender } from '../src/rig/blender.ts'
@@ -323,5 +323,61 @@ describe.skipIf(!exe)('rig tools end to end with real Blender', { timeout: 180_0
     const json = JSON.parse(readFileSync(ex.files!.find((f) => f.endsWith('.json'))!, 'utf8'))
     expect(json.meta.pivot).toEqual({ x: 36, y: 51 })
     expect(json.frames[0].sockets.grip).toEqual({ x: expect.any(Number), y: expect.any(Number) })
+  })
+})
+
+describe.skipIf(!exe)('a creature skeleton end to end with real Blender', { timeout: 180_000 }, () => {
+  let t: ReturnType<typeof tempDir>
+  let ctx: ToolContext
+  beforeAll(async () => {
+    t = tempDir()
+    ctx = await createToolContext({
+      projectStart: makeProjectFolder(t.dir),
+      config: { dataDir: t.dir, imageProvider: 'mock' },
+      providers: { mock: new MockProvider() },
+      log: silentLogger,
+    })
+  }, 60_000)
+  afterAll(() => t?.cleanup())
+
+  it('writes, splits, rigs and animates it; the static shadow never moves while the wing flaps', async () => {
+    await runTool('rig_template_write', { template: structuredClone(CREATURE_TEMPLATE) }, ctx)
+    await ctx.arts!.createProject({ name: 'blob', doc: creatureOnePiece(), source: 'claude' })
+    await runTool('rig_split', { art: 'blob', template: 'blob', parts: CREATURE_SPLIT }, ctx)
+    await runTool('rig_create', { art: 'blob-parts' }, ctx)
+    const rest = { body: 0, wing: 0, foot: 0, shadow: 0 }
+    await runTool(
+      'rig_motion_write',
+      {
+        art: 'blob-parts',
+        prompt: 'đập cánh',
+        motion: {
+          id: 'flap',
+          name: 'Flap',
+          description: 'flap',
+          loop: true,
+          fps: 10,
+          length: 4,
+          keys: [
+            { f: 0, rot: rest, bob: 0 },
+            { f: 2, rot: { wing: -30 }, bob: 2 },
+          ],
+        },
+      },
+      ctx,
+    )
+    const r = await runTool('rig_animate', { art: 'blob-parts', add: [{ motion: 'flap' }] }, ctx)
+    expect(r.text).toMatch(/flap \d+ frames/)
+    const doc = (await ctx.arts!.readHead('blob-parts-sprites')).doc
+    const render = doc.layers.find((l) => l.name === 'render')!
+    const cels = doc.frames.map((f) => doc.cels[celKey(render.id, f.id)])
+    // Below the feet (pivot row + 2 down) only the shadow is drawn: bob lifts everything else.
+    const N = doc.width
+    const below = (doc.meta.rig?.pivot[1] ?? N) + 2
+    const shadowOf = (c: Uint8Array) => [...c.subarray(below * N)]
+    const first = shadowOf(cels[0])
+    expect(first.filter(Boolean).length).toBeGreaterThan(10)
+    for (const c of cels) expect(shadowOf(c)).toEqual(first)
+    expect(Buffer.compare(Buffer.from(cels[0]), Buffer.from(cels[2]))).not.toBe(0)
   })
 })

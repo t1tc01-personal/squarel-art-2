@@ -171,3 +171,30 @@ export const CREATURE_TEMPLATE = {
   ],
   limits: { wing: [-60, 60] },
 } as const
+
+/** creatureDoc() drawn in one piece (a single layer), like a picture from an AI image tool. */
+export function creatureOnePiece(): PixelDoc {
+  const d = creatureDoc()
+  const flat = new Uint8Array(32 * 32)
+  for (const l of d.layers)
+    d.cels[celKey(l.id, d.frames[0].id)].forEach((v, i) => {
+      if (v) flat[i] = v
+    })
+  d.layers = [{ id: 'l1', name: 'Layer 1', visible: true, opacity: 255, locked: false }]
+  d.cels = { [celKey('l1', d.frames[0].id)]: flat }
+  return d
+}
+
+const box = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [
+  [x0, y0],
+  [x1, y0],
+  [x1, y1],
+  [x0, y1],
+]
+/** The polygons and joints an AI would give rig_split for creatureOnePiece(), front-most first. */
+export const CREATURE_SPLIT = [
+  { id: 'wing', polygon: box(14, 2, 26, 8), joint: [15, 7] as [number, number] },
+  { id: 'foot', polygon: box(12, 20, 16, 26), joint: [13, 21] as [number, number] },
+  { id: 'body', polygon: box(10, 8, 22, 20), joint: [16, 16] as [number, number] },
+  { id: 'shadow', polygon: box(8, 28, 25, 30), joint: [16, 29] as [number, number] },
+]
