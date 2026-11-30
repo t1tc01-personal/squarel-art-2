@@ -6,6 +6,7 @@ import { composeFrame, validateDoc } from '../core/doc.ts'
 import { encodePng } from '../core/png.ts'
 import type { Logger } from '../log.ts'
 import type { PixelDoc, PixelDocJSON, Purpose, Source } from '../shared/types.ts'
+import { formatBlock, NewerFormatError } from './format.ts'
 import { exists, readJson, withLock, writeAtomic } from './fsutil.ts'
 import { ART_GITIGNORE, type Workspace, writeCatalog } from './workspace.ts'
 
@@ -171,7 +172,8 @@ export class Store {
     this.root = resolve(root)
     this.log = o.log
     this.project = o.project
-    this.readOnly = o.readOnly
+    this.readOnly =
+      o.readOnly ?? (o.project ? formatBlock(o.project.config, `Project "${o.project.id}"`) : undefined)
     if (o.hooks !== false) {
       this.onCommit(({ slug, doc }) => this.writeThumb(slug, doc))
       this.onCommit(({ slug, versionId, doc }) => this.writePreview(slug, versionId, doc))
@@ -180,9 +182,20 @@ export class Store {
     }
   }
 
-  /** Throws the store's read-only reason when writes are blocked (duplicate id, legacy store). */
+  /** Throws the store's read-only reason when writes are blocked (duplicate id, legacy store, newer format). */
   assertWritable(): void {
     if (this.readOnly) throw new Error(this.readOnly)
+  }
+
+  /** Throws NewerFormatError when this art was saved by a Squarel newer than this one (format.ts). */
+  async assertArtWritable(slug: string): Promise<void> {
+    this.assertWritable()
+    this.checkArtMark(slug, await this.info(slug))
+  }
+
+  private checkArtMark(slug: string, info: unknown): void {
+    const why = formatBlock(info, `Art "${slug}"`)
+    if (why) throw new NewerFormatError(why)
   }
 
   /** Register a post-commit listener; returns a function that removes it. */
@@ -352,6 +365,7 @@ export class Store {
   ): Promise<string> {
     {
       const info = await this.info(slug)
+      this.checkArtMark(slug, info)
       if (info.head !== c.baseVersion) throw new ConflictError(info.head)
       const index = await this.readIndex(slug)
       const id = `v${String(index.length + 1).padStart(6, '0')}`
@@ -462,14 +476,20 @@ export class Store {
   }
 
   async writeProjectFile(slug: string, rel: string, data: string | Uint8Array): Promise<string> {
+    await this.assertArtWritable(slug)
+    return this.writeFileIn(slug, rel, data)
+  }
+
+  /** Exports are allowed on an art saved by a newer format: they read it, they never change it. */
+  async writeExport(slug: string, name: string, data: Uint8Array): Promise<string> {
     this.assertWritable()
+    return this.writeFileIn(slug, join('exports', basename(name)), data)
+  }
+
+  private async writeFileIn(slug: string, rel: string, data: string | Uint8Array): Promise<string> {
     const p = this.projectPath(slug, rel)
     await writeAtomic(p, data)
     return p
-  }
-
-  async writeExport(slug: string, name: string, data: Uint8Array): Promise<string> {
-    return this.writeProjectFile(slug, join('exports', basename(name)), data)
   }
 
   // ---- proposals ----

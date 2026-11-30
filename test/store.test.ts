@@ -200,6 +200,77 @@ describe('store', () => {
     expect(existsSync(root)).toBe(false)
   })
 
+  describe('format marks', () => {
+    const NEWER = /newer Squarel \(needs ≥ 0\.9\.0\)/
+    const meta = (id: string) => ({
+      id,
+      createdAt: '',
+      kind: 'generate' as const,
+      baseVersion: '',
+      request: {},
+      provider: 'mock',
+      model: 'mock',
+      costUsd: 0,
+      variants: [],
+      status: 'open' as const,
+    })
+    const mark = (slug: string, extra: Record<string, unknown>) => {
+      const f = store.projectPath(slug, 'project.json')
+      writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), ...extra }, null, 2))
+    }
+
+    it('an art saved by a newer format is read-only but can still be read and exported', async () => {
+      const p = await store.createProject({ name: 'Knight', doc: spriteDoc(), source: 'claude' })
+      await store.withHead(p.slug, 'claude', 'two', (doc) => {
+        celOf(doc)[0] = 1
+      })
+      await store.saveProposal(p.slug, meta('p_old'), {})
+      mark(p.slug, { format: 2, minVersion: '0.9.0' })
+      const { doc } = await store.readHead(p.slug)
+      expect(await store.history(p.slug)).toHaveLength(2)
+      const writes: (() => Promise<unknown>)[] = [
+        () => store.commit(p.slug, { baseVersion: 'v000002', doc, source: 'claude', label: 'l' }),
+        () => store.withHead(p.slug, 'claude', 'l', () => {}),
+        () => store.restore(p.slug, 'v000001', 'claude'),
+        () => store.undo(p.slug, 'claude'),
+        () => store.writeProjectFile(p.slug, 'rig/rig.json', '{}'),
+        () => store.saveProposal(p.slug, meta('p_new'), {}),
+        () => store.updateProposal(p.slug, meta('p_old')),
+      ]
+      for (const w of writes) await expect(w()).rejects.toThrow(NEWER)
+      expect((await store.info(p.slug)).head).toBe('v000002')
+      expect(existsSync(store.projectPath(p.slug, 'rig', 'rig.json'))).toBe(false)
+      const out = await store.writeExport(p.slug, 'a.png', new Uint8Array([1]))
+      expect(existsSync(out)).toBe(true)
+      await expect(store.assertArtWritable(p.slug)).rejects.toThrow(NEWER)
+    })
+
+    it('a commit keeps fields it does not know in the art project.json', async () => {
+      const p = await store.createProject({ name: 'Knight', doc: spriteDoc(), source: 'claude' })
+      mark(p.slug, { format: 1, features: [], foo: { x: 1 } })
+      await store.withHead(p.slug, 'claude', 'two', (doc) => {
+        celOf(doc)[0] = 1
+      })
+      const raw = JSON.parse(readFileSync(store.projectPath(p.slug, 'project.json'), 'utf8'))
+      expect(raw).toMatchObject({ format: 1, features: [], foo: { x: 1 }, head: 'v000002' })
+    })
+
+    it('a project saved by a newer format is read-only as a whole', async () => {
+      const ws = {
+        id: 'w',
+        name: 'W',
+        folder: t.dir,
+        home: t.dir,
+        config: { schema: 1, id: 'w', name: 'W', format: 2 },
+      } as unknown as Workspace
+      const s = new Store(join(t.dir, 'squarel_art'), { project: ws })
+      await expect(s.createProject({ name: 'x', doc: spriteDoc(), source: 'claude' })).rejects.toThrow(
+        /^Project "w" was saved by a newer Squarel\./,
+      )
+      expect(await s.listProjects()).toEqual([])
+    })
+  })
+
   it('the catalog goes to <home>/.squarel/arts.md', async () => {
     const ws = { id: 'w', name: 'W', folder: t.dir, home: t.dir, config: {} } as unknown as Workspace
     const s = new Store(join(t.dir, 'squarel_art'), { project: ws })
