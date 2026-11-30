@@ -9,7 +9,9 @@ import { buildMannequin } from '../core/rig/mannequin.ts'
 import { resolveMotion } from '../core/rig/motion.ts'
 import { checkMotion, mannequinRig, renderPoseSheet } from '../core/rig/motion-draft.ts'
 import { deriveFarSide, type PreparedRig, prepareRig } from '../core/rig/parts.ts'
+import { checkTemplate } from '../core/rig/template-check.ts'
 import {
+  groundOf,
   type Motion,
   MotionSchema,
   RIG_SCALE,
@@ -18,23 +20,37 @@ import {
   type RigJobResult,
   type RigSpec,
   type RigTemplate,
+  rootOf,
+  TemplateSchema,
 } from '../shared/rig.ts'
 import type { PixelDoc } from '../shared/types.ts'
 import { withLock } from '../store/fsutil.ts'
-import { artArg, artSlug, artStore } from './common.ts'
-import { findMotion, listMotions, listTemplates, loadTemplate } from './rig-assets.ts'
+import { artArg, artSlug, artStore, NO_PROJECT_TEXT } from './common.ts'
+import {
+  findMotion,
+  isBuiltinTemplate,
+  listMotions,
+  listTemplateItems,
+  loadTemplate,
+  projectTemplatesDir,
+} from './rig-assets.ts'
 import {
   blenderOpen,
   formatReport,
   markBlenderOpen,
   projectMotionDirs,
   readRigSpec,
+  readSplit,
   renderAndCommit,
   rigRunner,
   runRigJob,
   writeRigSpec,
 } from './rig-pipeline.ts'
 import { defineTool, type ToolContext, type ToolDef, ToolError, type ToolImage } from './types.ts'
+
+/** This project's own skeletons (rig_template_write), when there is a project. */
+const tplDir = (ctx: ToolContext) =>
+  ctx.session.workspace ? projectTemplatesDir(ctx.session.workspace.home) : undefined
 
 const rigPreviewArg = z
   .number()
@@ -108,7 +124,10 @@ async function prepareHead(
 ): Promise<{ prepared: PreparedRig; versionId: string }> {
   const head = await artStore(ctx).readHead(slug)
   const keep = { offset: spec.offset, canvas: spec.canvas, joints: spec.joints }
-  return { prepared: prepare(head.doc, loadTemplate(spec.template), keep), versionId: head.versionId }
+  return {
+    prepared: prepare(head.doc, loadTemplate(spec.template, tplDir(ctx)), keep),
+    versionId: head.versionId,
+  }
 }
 
 async function requireSpec(ctx: ToolContext, slug: string): Promise<RigSpec> {
@@ -200,7 +219,7 @@ export const rigTools: ToolDef<any>[] = [
     }),
     async handler(ctx, i) {
       rigRunner(ctx)
-      const template = loadTemplate(i.template)
+      const template = loadTemplate(i.template, tplDir(ctx))
       const store = artStore(ctx)
       let slug: string
       if (i.mannequin) {
@@ -423,7 +442,7 @@ export const rigTools: ToolDef<any>[] = [
         dirs = projectMotionDirs(ctx, slug)
       }
       template ??= 'humanoid-side'
-      loadTemplate(template)
+      loadTemplate(template, tplDir(ctx))
       const items = listMotions(template, dirs)
       const line = ({ motion: m }: (typeof items)[number]) =>
         `${m.id}: ${m.description} (${m.length} frames @${m.fps} fps${m.loop ? ', loop' : ''})`
@@ -487,7 +506,10 @@ export const rigTools: ToolDef<any>[] = [
       const slug = await artSlug(ctx, i.art)
       return withRigLock(ctx, slug, async () => {
         const spec = await readRigSpec(ctx, slug)
-        const template = loadTemplate(spec?.template ?? 'humanoid-side')
+        const template = loadTemplate(
+          spec?.template ?? (await readSplit(ctx, slug))?.template ?? 'humanoid-side',
+          tplDir(ctx),
+        )
         const rig = spec
           ? (await prepareHead(ctx, slug, spec)).prepared
           : await unriggedFigure(ctx, slug, template)
@@ -607,16 +629,71 @@ export const rigTools: ToolDef<any>[] = [
     description: 'List rig templates and the layer names a parts art needs for each.',
     input: z.object({}),
     annotations: { readOnly: true },
-    async handler() {
-      const lines = listTemplates().map((t) => {
+    async handler(ctx) {
+      const lines = listTemplateItems(tplDir(ctx)).map(({ template: t, source }) => {
         const required = t.parts.filter((p) => !p.optional && !p.farSideOf).map((p) => p.id)
         const optional = t.parts.filter((p) => p.optional).map((p) => p.id)
         const far = t.parts.filter((p) => p.farSideOf).map((p) => p.id)
         const opt = optional.length ? ` (optional: ${optional.join(', ')})` : ''
         const gen = far.length ? ` Generated if missing: ${far.join(', ')}.` : ''
-        return `${t.id}: ${t.name}. Layers: ${required.join(', ')}${opt}.${gen}`
+        const own = source === 'project' ? ' (project)' : ''
+        return `${t.id}: ${t.name}${own}. Layers: ${required.join(', ')}${opt}.${gen}`
       })
+      lines.push('Any other creature: write its skeleton with rig_template_write.')
       return { text: lines.join('\n') }
+    },
+  }),
+  defineTool({
+    name: 'rig_template_write',
+    title: 'Write a rig skeleton',
+    description: [
+      'Write the skeleton (rig template) for any creature: dragon, horse, slime, bird… Then rig_split cuts the art into these parts and rig_create rigs it. With `example` read a built-in skeleton to learn the format.',
+      'Each part: id (lowercase, a-z0-9_), parent (null = hangs from the root), joint rule (top/bottom/hip; rig_split gives the real joint points), order (draw order, higher = in front), static: true for a shadow or anything that must stay on the ground.',
+      '`root`: the body part everything hangs from. `ground`: the parts that touch the ground (feet; they set the pivot). `limits`: degrees each part may turn, relative to its parent.',
+      'Name parts by role: torso, neck, head, jaw, wing_f/wing_b (near/far side), leg_f/leg_b, tail_1..tail_3, shadow. A front view (S/N) usually needs its own skeleton with left/right parts (wing_l, wing_r).',
+      'Saved in the project (.squarel/rig-templates/<id>.json) and shared by every view of the creature. Decide the parts yourself from the picture; do not ask the user.',
+    ].join(' '),
+    input: z.object({
+      example: z.string().optional().describe('Built-in skeleton id to read as an example'),
+      template: z.record(z.string(), z.unknown()).optional().describe('The skeleton, schema 1'),
+      overwrite: z.boolean().optional().describe("Replace this project's skeleton with the same id"),
+    }),
+    async handler(ctx, i) {
+      if (!i.example === !i.template) throw new ToolError('INVALID', 'give either example or template')
+      if (i.example) {
+        const t = loadTemplate(i.example, tplDir(ctx))
+        const { mannequin: _m, ...shown } = t
+        return { text: `${JSON.stringify(shown, null, 2)}\n(example)`, data: { id: t.id } }
+      }
+      const dir = tplDir(ctx)
+      if (!dir) throw new ToolError('NO_PROJECT', NO_PROJECT_TEXT)
+      artStore(ctx).assertWritable()
+      const parsed = TemplateSchema.safeParse({ schema: 1, ...i.template })
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0]
+        throw new ToolError('INVALID', `skeleton ${issue?.path.join('.')}: ${issue?.message}`)
+      }
+      const t = parsed.data
+      const errors = checkTemplate(t)
+      if (errors.length) throw new ToolError('INVALID', `skeleton not saved:\n- ${errors.join('\n- ')}`)
+      if (isBuiltinTemplate(t.id))
+        throw new ToolError('CONFLICT', `"${t.id}" is a built-in skeleton: choose another id`)
+      const file = join(dir, `${t.id}.json`)
+      if (existsSync(file) && !i.overwrite)
+        throw new ToolError(
+          'CONFLICT',
+          `skeleton "${t.id}" exists in this project: pass overwrite to replace it`,
+        )
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(file, `${JSON.stringify(t, null, 2)}\n`)
+      const ground = groundOf(t)
+      return {
+        text: [
+          `Saved skeleton "${t.id}" (${t.parts.length} parts, root ${rootOf(t)}, ground ${ground.join(', ') || 'none'}) to .squarel/rig-templates/${t.id}.json.`,
+          `Next: canvas_view with coords, then rig_split { art, template: "${t.id}", parts: [{ id, polygon, joint }] } (front-most part first).`,
+        ].join('\n'),
+        data: { id: t.id, file },
+      }
     },
   }),
 ]

@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { z } from 'zod'
 import { celKey } from '../core/codec.ts'
 import { addLayer, createDoc, ensureColor, normalizeCels } from '../core/doc.ts'
 import { decodePng, encodePng } from '../core/png.ts'
@@ -54,6 +55,29 @@ export async function writeRigSpec(ctx: ToolContext, slug: string, spec: RigSpec
     slug,
     'rig/rig.json',
     `${JSON.stringify(RigSpecSchema.parse(spec), null, 2)}\n`,
+  )
+}
+
+/** What rig_split decided for a parts art: its skeleton and the joints the AI placed (art coords). */
+export const SplitSchema = z.object({
+  template: z.string().min(1),
+  joints: z.record(z.string(), z.tuple([z.number(), z.number()])),
+})
+export type SplitInfo = z.infer<typeof SplitSchema>
+
+export async function readSplit(ctx: ToolContext, slug: string): Promise<SplitInfo | undefined> {
+  const file = rigPath(ctx, slug, 'split.json')
+  if (!existsSync(file)) return undefined
+  const r = SplitSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')))
+  if (!r.success) throw new ToolError('INVALID', `${slug}/rig/split.json: ${r.error.issues[0]?.message}`)
+  return r.data
+}
+
+export async function writeSplit(ctx: ToolContext, slug: string, info: SplitInfo): Promise<void> {
+  await artStore(ctx).writeProjectFile(
+    slug,
+    'rig/split.json',
+    `${JSON.stringify(SplitSchema.parse(info), null, 2)}\n`,
   )
 }
 

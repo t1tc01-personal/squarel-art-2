@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { celKey } from '../src/core/codec.ts'
 import { addLayer, normalizeCels } from '../src/core/doc.ts'
-import { knightDoc } from '../src/core/rig/samples.ts'
+import { CREATURE_TEMPLATE, creatureDoc, knightDoc } from '../src/core/rig/samples.ts'
 import { silentLogger } from '../src/log.ts'
 import { MockProvider } from '../src/providers/mock.ts'
 import { RigSpecSchema } from '../src/shared/rig.ts'
@@ -59,6 +59,41 @@ beforeEach(async () => {
   ctx = await makeCtx(fake)
 })
 afterEach(() => t.cleanup())
+
+describe('rig_template_write', () => {
+  const tplFile = (id: string) => join(ctx.session.workspace!.home, '.squarel', 'rig-templates', `${id}.json`)
+  const blob = () => structuredClone(CREATURE_TEMPLATE) as unknown as Record<string, unknown>
+
+  it('returns a built-in skeleton as an example, and saves a checked one in the project', async () => {
+    const ex = await call('rig_template_write', { example: 'humanoid-side' })
+    expect(JSON.parse(ex.text.split('\n(example)')[0]).id).toBe('humanoid-side')
+    const r = await call('rig_template_write', { template: blob() })
+    expect(r.text).toContain('Saved skeleton "blob" (4 parts, root body, ground foot)')
+    expect(JSON.parse(readFileSync(tplFile('blob'), 'utf8'))).toMatchObject({ id: 'blob', root: 'body' })
+    expect((await call('rig_templates')).text).toMatch(/blob: Blob \(project\)/)
+  })
+
+  it('refuses a broken skeleton and writes nothing', async () => {
+    const parts = (blob().parts as Record<string, unknown>[]).map((p) => ({ ...p }))
+    const cases: Record<string, unknown>[] = [
+      { ...blob(), parts: [...parts, { id: 'claw', parent: 'paw', joint: 'top', order: 7 }] },
+      { ...blob(), parts: [{ ...parts[0], parent: 'wing' }, ...parts.slice(1)] },
+      { ...blob(), parts: [...parts, { ...parts[1] }] },
+      { ...blob(), limits: { tail: [0, 10] } },
+      { ...blob(), root: 'tail' },
+    ]
+    for (const template of cases) await expectCode(call('rig_template_write', { template }), 'INVALID')
+    expect(existsSync(tplFile('blob'))).toBe(false)
+  })
+
+  it('never replaces a built-in skeleton; replaces its own only with overwrite', async () => {
+    await expectCode(call('rig_template_write', { template: { ...blob(), id: 'humanoid-side' } }), 'CONFLICT')
+    await call('rig_template_write', { template: blob() })
+    await expectCode(call('rig_template_write', { template: { ...blob(), name: 'B2' } }), 'CONFLICT')
+    await call('rig_template_write', { template: { ...blob(), name: 'B2' }, overwrite: true })
+    expect(JSON.parse(readFileSync(tplFile('blob'), 'utf8')).name).toBe('B2')
+  })
+})
 
 describe('rig_create', () => {
   it('builds a mannequin rig', async () => {

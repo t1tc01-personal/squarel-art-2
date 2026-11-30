@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO_ROOT } from '../config.ts'
+import { checkTemplate, TEMPLATE_ID } from '../core/rig/template-check.ts'
 import { type Motion, MotionSchema, type RigTemplate, TemplateSchema } from '../shared/rig.ts'
 import { ToolError } from './types.ts'
 
@@ -20,20 +21,52 @@ function readJson(file: string): unknown {
   }
 }
 
-export function listTemplates(): RigTemplate[] {
-  const dir = join(RIG_ASSETS, 'templates')
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter((id) => existsSync(join(dir, id, 'template.json')))
-    .map((id) => loadTemplate(id))
+/** Skeletons written for a project (rig_template_write): `<project>/.squarel/rig-templates/<id>.json`. */
+export const projectTemplatesDir = (home: string) => join(home, '.squarel', 'rig-templates')
+
+const builtinFile = (id: string) => join(RIG_ASSETS, 'templates', id, 'template.json')
+
+export const isBuiltinTemplate = (id: string) => TEMPLATE_ID.test(id) && existsSync(builtinFile(id))
+
+export interface TemplateItem {
+  template: RigTemplate
+  source: 'library' | 'project'
 }
 
-export function loadTemplate(id: string): RigTemplate {
-  const file = join(RIG_ASSETS, 'templates', id, 'template.json')
-  if (!/^[a-z0-9-]+$/.test(id) || !existsSync(file))
-    throw new ToolError('NOT_FOUND', `rig template "${id}" not found. Use rig_templates to list them.`)
+export function listTemplateItems(projectDir?: string): TemplateItem[] {
+  const dir = join(RIG_ASSETS, 'templates')
+  const lib = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((id) => existsSync(join(dir, id, 'template.json')))
+        .map((id) => ({ template: loadTemplate(id), source: 'library' as const }))
+    : []
+  const own =
+    projectDir && existsSync(projectDir)
+      ? readdirSync(projectDir)
+          .filter((f) => f.endsWith('.json') && TEMPLATE_ID.test(f.slice(0, -5)))
+          .sort()
+          .map((f) => ({ template: loadTemplate(f.slice(0, -5), projectDir), source: 'project' as const }))
+      : []
+  return [...lib, ...own]
+}
+
+export function listTemplates(projectDir?: string): RigTemplate[] {
+  return listTemplateItems(projectDir).map((i) => i.template)
+}
+
+/** A built-in skeleton, else one this project's AI wrote (`projectDir`). */
+export function loadTemplate(id: string, projectDir?: string): RigTemplate {
+  const own = projectDir ? join(projectDir, `${id}.json`) : undefined
+  const file = existsSync(builtinFile(id)) ? builtinFile(id) : own
+  if (!TEMPLATE_ID.test(id) || !file || !existsSync(file))
+    throw new ToolError(
+      'NOT_FOUND',
+      `rig template "${id}" not found. Use rig_templates to list them, or write one with rig_template_write.`,
+    )
   const r = TemplateSchema.safeParse(readJson(file))
   if (!r.success) throw new ToolError('INVALID', `${file}: ${r.error.issues[0]?.message}`)
+  const errors = checkTemplate(r.data)
+  if (errors.length) throw new ToolError('INVALID', `${file}: ${errors[0]}`)
   return r.data
 }
 
