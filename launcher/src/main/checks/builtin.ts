@@ -146,7 +146,9 @@ export function bridgeListening(b: BridgeState): Draft {
     case 'own':
       return { result: 'pass', detail: addr }
     case 'attached':
-      return { result: 'pass', detail: `${addr} (tiến trình khác giữ)` }
+      return b.message
+        ? { result: 'warn', detail: b.message }
+        : { result: 'pass', detail: `${addr} (tiến trình khác giữ)` }
     case 'foreign':
       return { result: 'fail', detail: b.message ?? `cổng ${b.port} bị chương trình khác chiếm` }
     default:

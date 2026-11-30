@@ -167,6 +167,8 @@ async function neuronsUsedToday(dataDir: string, d: Deps): Promise<number> {
 
 function bridgeItem(b: BridgeState): PresenceItem {
   const base = { id: 'svc-bridge', title: 'Bridge', icon: 'link' }
+  // Attached with a message: a bridge left running by an older Squarel (see supervisor staleNote).
+  if (b.mode === 'attached' && b.message) return { ...base, subtitle: b.message, status: 'away' }
   if (b.mode === 'own' || b.mode === 'attached')
     return { ...base, subtitle: `ws://127.0.0.1:${b.port}`, status: 'online' }
   if (b.mode === 'foreign')

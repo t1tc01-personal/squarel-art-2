@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,10 @@ import type { BridgeState } from '../src/main/bridge/types'
 import { type BridgeChild, createDeps, type Deps } from '../src/main/deps'
 
 const SQ = join(tmpdir(), 'squarel-fake-dir')
+/** The version the real bridge in this repo reports (root package.json). */
+const SQUAREL_VERSION: string = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),
+).version
 
 /**
  * The real Squarel bridge, imported across the repo (test only). The paths are computed so the launcher's tsc
@@ -244,6 +248,31 @@ describe('bridge supervisor', () => {
     )
     expect(spawn.calls).toHaveLength(0)
     await expect(sup.sendTool('open_in_editor', {}, 'game/hero')).rejects.toThrow(/bản Squarel khác/)
+  })
+
+  it('a bridge running an older Squarel than the installed one: says so, and explains unknown tools', async () => {
+    const bridge = await startRealBridge()
+    const spawn = spawnSpy()
+    const ok = createBridgeSupervisor(
+      { port: bridge.port, squarelDir: SQ, squarelVersion: SQUAREL_VERSION },
+      realWsDeps({ spawnBridge: spawn.fn }),
+    )
+    cleanups.push(() => ok.stop())
+    await ok.start()
+    expect(ok.state()).toMatchObject({ mode: 'attached' })
+    expect(ok.state().message).toBeUndefined()
+    await ok.stop()
+
+    const sup = createBridgeSupervisor(
+      { port: bridge.port, squarelDir: SQ, squarelVersion: '9.9.9' },
+      realWsDeps({ spawnBridge: spawn.fn }),
+    )
+    cleanups.push(() => sup.stop())
+    await sup.start()
+    const stale = `Bridge đang chạy Squarel ${SQUAREL_VERSION}, cũ hơn bản đã cài (9.9.9). Một phiên Claude Code mở từ trước đang giữ nó: gõ /mcp rồi reconnect squarel trong phiên đó (hoặc đóng phiên) để dùng tính năng mới.`
+    expect(sup.state()).toMatchObject({ mode: 'attached', message: stale })
+    // The old bridge does not know a tool of the newer Squarel: say why instead of "unknown tool".
+    await expect(sup.sendTool('no_such_tool', {}, 'game/hero')).rejects.toThrow(stale)
   })
 
   it('the launcher hello declares protocol 2', async () => {

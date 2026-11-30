@@ -36,6 +36,8 @@ export interface BridgeSupervisorOptions {
   squarelDir: string
   /** The launcher's DATA_DIR: a running bridge that reports another one belongs to another Squarel copy. */
   dataDir?: string
+  /** Version of the installed Squarel (package.json): a bridge reporting an older one is stale. */
+  squarelVersion?: string
   pollMs?: number
   foreignRetryMs?: number
 }
@@ -76,6 +78,16 @@ const MAX_SPAWN_FAILURES = 3
 const MAX_POLL_MISSES = 3
 const SELF = 'launcher'
 
+/** True when version `a` is lower than `b` (x.y.z); anything else is not older. */
+export function olderVersion(a: string, b: string): boolean {
+  const p = (v: string) => (/^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : null)
+  const x = p(a)
+  const y = p(b)
+  if (!x || !y) return false
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]
+  return false
+}
+
 function sameClients(a: BridgeClientInfo[], b: BridgeClientInfo[]): boolean {
   if (a.length !== b.length) return false
   return a.every((x, i) => {
@@ -99,6 +111,16 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
   const foreignRetryMs = opts.foreignRetryMs ?? 30_000
   const url = bridgeUrl(port, opts.token)
   const norm = (p: string) => (d.platform === 'win32' ? win32.resolve(p).toLowerCase() : resolve(p))
+  /**
+   * A bridge left running by an older Squarel (a Claude Code session opened before an update keeps its
+   * MCP server, and that server holds the bridge): usable, but it lacks the newer tools.
+   */
+  const staleNote = (version: string): string | undefined => {
+    const want = opts.squarelVersion
+    if (!want || !olderVersion(version, want)) return undefined
+    return `Bridge đang chạy Squarel ${version}, cũ hơn bản đã cài (${want}). Một phiên Claude Code mở từ trước đang giữ nó: gõ /mcp rồi reconnect squarel trong phiên đó (hoặc đóng phiên) để dùng tính năng mới.`
+  }
+  let staleMsg: string | undefined
   /** A bridge that does not say (older Squarel) or names our own DATA_DIR is ours to use. */
   const sameDir = (theirs: string | undefined) =>
     !opts.dataDir || !theirs || norm(theirs) === norm(opts.dataDir)
@@ -193,6 +215,7 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
         schedule(foreignRetryMs, probe)
       } else if (r.kind === 'ok') {
         spawnFailures = 0
+        staleMsg = staleNote(r.status.version)
         use(r.conn, r.status.clients, 'attached', e)
       } else if (r.kind === 'refused') {
         spawn()
@@ -283,7 +306,8 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
     })
     pollMisses = 0
     ownFailSince = undefined
-    set(mode, clients)
+    if (mode === 'own') staleMsg = undefined
+    set(mode, clients, staleMsg)
     c.onClose(() => {
       if (conn !== c) return // we closed it ourselves during a transition
       conn = undefined
@@ -304,7 +328,8 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
       (s) => {
         if (stale()) return
         pollMisses = 0
-        set(mode, s.clients)
+        if (mode === 'attached') staleMsg = staleNote(s.version)
+        set(mode, s.clients, staleMsg)
         schedule(pollMs, () => poll(c, mode, e))
       },
       () => {
@@ -379,7 +404,10 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
         return Promise.reject(
           new Error(st.mode === 'foreign' && st.message ? st.message : 'Bridge chưa kết nối'),
         )
-      return conn.tool(name, input, toolTimeoutMs(name), ref)
+      const note = staleMsg
+      return conn.tool(name, input, toolTimeoutMs(name), ref).catch((e: Error) => {
+        throw note && /unknown tool/i.test(e.message) ? new Error(note) : e
+      })
     },
   }
 }

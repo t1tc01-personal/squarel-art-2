@@ -327,7 +327,7 @@ async function startServices(): Promise<IpcHandlers> {
   applyAutostart(state.autostart)
   applyTheme(state.theme)
   /** Bridge port and DATA_DIR from the chosen Squarel folder's .env (defaults as Squarel's own config). */
-  const readBridgeEnv = async (): Promise<{ port: number; dataDir?: string }> => {
+  const readBridgeEnv = async (): Promise<{ port: number; dataDir?: string; squarelVersion?: string }> => {
     if (!state.squarelDir) return { port: TEST_BRIDGE_PORT ?? DEFAULT_BRIDGE_PORT }
     let doc: ReturnType<typeof parseEnv> | undefined
     try {
@@ -338,7 +338,16 @@ async function startServices(): Promise<IpcHandlers> {
     // Same order as Squarel's config: a DATA_DIR already in the environment (which a spawned bridge
     // inherits) wins over .env (process.loadEnvFile never overrides).
     const v = d.env.DATA_DIR || (doc ? readVar(doc, 'DATA_DIR') : undefined)
-    return { port, dataDir: v ? resolve(state.squarelDir, v) : join(homedir(), 'SquarelArt-data') }
+    let squarelVersion: string | undefined
+    try {
+      const pkg = JSON.parse(String(await d.fs.readFile(join(state.squarelDir, 'package.json'), 'utf8')))
+      if (typeof pkg?.version === 'string') squarelVersion = pkg.version
+    } catch {}
+    return {
+      port,
+      dataDir: v ? resolve(state.squarelDir, v) : join(homedir(), 'SquarelArt-data'),
+      ...(squarelVersion ? { squarelVersion } : {}),
+    }
   }
 
   let sup: BridgeSupervisor | undefined
@@ -450,7 +459,12 @@ async function startServices(): Promise<IpcHandlers> {
       supPort = env.port
       if (!state.squarelDir) return
       sup = createBridgeSupervisor(
-        { port: supPort, squarelDir: state.squarelDir, dataDir: env.dataDir },
+        {
+          port: supPort,
+          squarelDir: state.squarelDir,
+          dataDir: env.dataDir,
+          squarelVersion: env.squarelVersion,
+        },
         supDeps,
       )
       const offPresence = sup.onChange(() => void pushPresence())

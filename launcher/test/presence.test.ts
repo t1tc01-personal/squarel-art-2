@@ -193,6 +193,14 @@ describe('connections presence', () => {
     expect(JSON.stringify(g)).not.toContain('rd-secret')
   })
 
+  it('an attached bridge of an older Squarel is "away" and says what to do', async () => {
+    const msg = 'Bridge đang chạy Squarel 0.4.6, cũ hơn bản đã cài (0.5.1). …'
+    const g = await run({}, { b: bridge({ mode: 'attached', message: msg }) })
+    expect(g[2]?.items[0]).toMatchObject({ id: 'svc-bridge', status: 'away', subtitle: msg })
+    const ok = await run({}, { b: bridge({ mode: 'attached' }) })
+    expect(ok[2]?.items[0]).toMatchObject({ status: 'online' })
+  })
+
   it('reads only the last 2 MB of usage.jsonl', async () => {
     const old = JSON.stringify({
       ts: '2026-06-10T01:00:00Z',
