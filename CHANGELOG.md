@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Launcher: `SQUAREL_LAUNCHER_PROFILE=dev` runs a second launcher with its own state, logs and fresh-install folder, so a test build of Squarel runs beside the installed one (docs/launcher.md, "Chạy bản thử cạnh bản đã cài").
 
+- Format marks for shared projects: `format.json` says what this Squarel can write, and a project or art may record the `format`, `features` and `minVersion` it needs. A Squarel that meets a newer one still views and exports it, but refuses to write it (`NEWER_FORMAT`, including saves from Aseprite and rig writes). The Launcher shows "Cần Squarel ≥ x" on the art card, art page and project page, turns off "Mở bằng Aseprite / Blender", and keeps such a project's settings unchanged. Nothing is marked yet: this guards future format changes. Rules in CONTRIBUTING.md.
+
 ### Fixed
 
 - Launcher: it no longer attaches to a bridge of another Squarel copy (another `DATA_DIR`) on its port, which made "Mở bằng Aseprite" fail with "Unknown project". The bridge now reports its data folder, and the launcher says which copy holds the port.

@@ -156,6 +156,7 @@ Lưu ý:
 | SmartScreen chặn bộ cài | Bấm **More info → Run anyway**. Bộ cài chưa ký số |
 | Wizard báo không có `winget` | Cài **App Installer** từ Microsoft Store, hoặc cài Git/Node bằng bộ cài chính thức, rồi bấm "Kiểm tra lại" |
 | Cài xong Git/Node mà launcher vẫn báo thiếu | Bấm "Kiểm tra lại". Launcher đọc lại `PATH` từ registry. Nếu vẫn thiếu, đóng hẳn launcher (khay → Thoát) rồi mở lại |
+| Art hoặc dự án có chip "Cần Squarel ≥ x", nút mở bị tắt | Art hoặc dự án đó được lưu bởi một bản Squarel mới hơn bản bạn đang dùng (dự án dùng chung với người khác). Vẫn xem và xuất được. Cập nhật Squarel lên bản đó để sửa |
 | Mở bằng Aseprite/Blender báo "Unknown project" hoặc "thuộc bản Squarel khác" | Cổng bridge đang thuộc một bản Squarel khác (thư mục dữ liệu khác), ví dụ Claude Code mở trong repo source. Đóng bản đó, hoặc cho mỗi bản một `BRIDGE_PORT` riêng (xem "Chạy bản thử cạnh bản đã cài") |
 | Panel Kết nối báo bridge tắt | Có thể cổng 4321 đang bị chương trình khác giữ. Xem tab Hệ thống → Health check, hoặc đổi **Cổng bridge** trong Cài đặt |
 | Aseprite không thấy Squarel | Kiểm tra extension đã cài (trang Aseprite → Health check). Extension tự nối lại bridge trong khoảng 10 giây |

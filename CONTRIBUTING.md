@@ -63,6 +63,15 @@ This repository is public. Pull requests that break these rules cannot be merged
 - **Secrets stay masked.** UI and logs show at most `••••` plus the last 4 characters, and only for values of 8 characters or more.
 - **AI never overwrites artwork.** AI tools create proposals; only an accepted variant is added, as a new layer.
 
+## Định dạng dự án (project format)
+
+A project folder is shared (git, Drive) by people who may run different Squarel versions. `format.json` at the repository root says what this Squarel can write: `format` (an integer) and `features` (name → first Squarel version that supports it). `.squarel/project.json` and each art's `project.json` may carry `format`, `features` and `minVersion`. A Squarel that meets a higher `format` or an unknown feature can still view and export, but refuses to write (`NEWER_FORMAT`). The Launcher reads the same `format.json` and shows "Cần Squarel ≥ x".
+
+- **No change needed** for a new optional field that older versions can ignore and that keeps them working when they ignore it. Every reader keeps fields it does not know when it writes the file back.
+- **Add a feature** when only some arts change in a way older versions would misread or damage. Add it to `format.json` with the version that first supports it (`test/format.test.ts` checks the version). Write the feature name only into the arts that need it.
+- **Raise `format`** when the change affects every art or the project layout itself.
+- **Never raise the format of an existing art or project silently.** New arts may be written with the new format. An existing one is upgraded only when the user agrees, and the message says that people on older versions will only be able to view it. Always write `minVersion` next to a raised format or a new feature.
+
 ## License of contributions
 
 Squarel Art is licensed under the [GNU General Public License v3.0 or later](LICENSE.md). By submitting a contribution, you agree that it is provided under the same license and that you have the right to submit it.
