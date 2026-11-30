@@ -335,7 +335,9 @@ async function startServices(): Promise<IpcHandlers> {
     } catch {}
     const n = Number(doc ? readVar(doc, 'BRIDGE_PORT') : undefined)
     const port = TEST_BRIDGE_PORT ?? (Number.isInteger(n) && n >= 1 && n <= 65535 ? n : DEFAULT_BRIDGE_PORT)
-    const v = doc ? readVar(doc, 'DATA_DIR') : undefined
+    // Same order as Squarel's config: a DATA_DIR already in the environment (which a spawned bridge
+    // inherits) wins over .env (process.loadEnvFile never overrides).
+    const v = d.env.DATA_DIR || (doc ? readVar(doc, 'DATA_DIR') : undefined)
     return { port, dataDir: v ? resolve(state.squarelDir, v) : join(homedir(), 'SquarelArt-data') }
   }
 
