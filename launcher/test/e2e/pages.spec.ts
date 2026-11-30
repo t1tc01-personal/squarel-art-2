@@ -50,7 +50,8 @@ test('integration page is generated from a fixture manifest named "Demo Tool" wi
     await item.click()
     await expect(h1(page)).toHaveText('Demo Tool')
     await expect(content(page).locator('.page-int')).toHaveAttribute('data-accent', '#29ADFF')
-    await expect(content(page).getByRole('tab')).toHaveText(['Tổng quan', 'Cập nhật', 'Health', 'Cài đặt'])
+    // No update action and no "latest" source: the Cập nhật tab would be empty, so it is hidden.
+    await expect(content(page).getByRole('tab')).toHaveText(['Tổng quan', 'Health', 'Cài đặt'])
     await expect(content(page)).toContainText('dựng hoàn toàn từ file khai báo')
     await expect(content(page).getByTestId('card-update')).toContainText('Demo Tool 2.0.1')
     await expect(content(page).getByTestId('card-extension')).toContainText('Chưa kiểm tra')

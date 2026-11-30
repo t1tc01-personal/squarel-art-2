@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
-import { bridgeUrl, connectBridge } from '../src/main/bridge/client'
+import { BridgeConnection, bridgeUrl, connectBridge } from '../src/main/bridge/client'
 import { createBridgeSupervisor, toolTimeoutMs } from '../src/main/bridge/supervisor'
 import type { BridgeState } from '../src/main/bridge/types'
 import { type BridgeChild, createDeps, type Deps } from '../src/main/deps'
@@ -505,7 +505,28 @@ describe('bridge supervisor', () => {
 describe('toolTimeoutMs', () => {
   it('waits about a minute for open_in_editor (it may start the editor), 5 s for other tools', () => {
     expect(toolTimeoutMs('open_in_editor')).toBe(60_000)
+    expect(toolTimeoutMs('rig_open')).toBe(60_000)
     expect(toolTimeoutMs('art_list')).toBe(5000)
     expect(toolTimeoutMs('constructor')).toBe(5000)
+  })
+})
+
+describe('rig events from the bridge', () => {
+  it('a connection hands rig.rendering / rig.rendered to its listeners and ignores junk', () => {
+    const c = new BridgeConnection({ send() {}, on() {}, close() {} } as never, createDeps('fake', {}))
+    const got: unknown[] = []
+    c.onRig((e) => got.push(e))
+    c.handleMessage({ type: 'rig.rendering', ref: 'game/knight' } as never)
+    c.handleMessage({
+      type: 'rig.rendered',
+      ref: 'game/knight',
+      ok: true,
+      text: 'Rendered x v000002',
+    } as never)
+    c.handleMessage({ type: 'rig.rendered', ref: 42 } as never)
+    expect(got).toEqual([
+      { type: 'rendering', ref: 'game/knight' },
+      { type: 'rendered', ref: 'game/knight', ok: true, text: 'Rendered x v000002' },
+    ])
   })
 })

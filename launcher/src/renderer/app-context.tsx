@@ -161,6 +161,23 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  // A Blender save re-renders a rig: one toast per rig, "đang render…" then the result.
+  useEffect(
+    () =>
+      api.onRigEvent((e) => {
+        const id = `rig#${e.ref}`
+        const art = e.ref.split('/')[1] ?? e.ref
+        const toast: Toast =
+          e.type === 'rendering'
+            ? { id, label: 'Blender vừa lưu rig · đang render…', kind: 'running', text: art }
+            : e.ok
+              ? { id, label: renderedLabel(e.text), kind: 'done', text: `${art} · Claude thấy bản mới` }
+              : { id, label: 'Render sau khi lưu trong Blender thất bại', kind: 'error', text: e.text }
+        setToasts((ts) => [...ts.filter((t) => t.id !== id).slice(-2), toast])
+      }),
+    [],
+  )
+
   const notify = useCallback((t: Omit<Toast, 'id'>) => {
     const id = `note#${++seq.current}`
     setToasts((ts) => [...ts.slice(-2), { ...t, id }])
@@ -282,6 +299,14 @@ function ConsentDialog({ ref_, onAnswer }: { ref_: ActionRef; onAnswer(ok: boole
 }
 
 const DONE_TOAST_MS = 5000
+
+/** "Rendered knight-sprites v000016: walk 4 frames (…), jump 2 frames (…). Outline…" → "Xong · v000016 · 2 chuyển động". */
+export function renderedLabel(text: string): string {
+  const m = /Rendered \S+ (v\d+): (.*?)\. Outline/.exec(text)
+  if (!m) return 'Xong · đã render lại'
+  const count = (m[2].match(/\d+ frames?/g) ?? []).length
+  return `Xong · ${m[1]} · ${count} chuyển động`
+}
 
 /** Bottom-right status of the actions started from this window; finished ones fade after 5 s. */
 export function Toasts({ errorsOnly = false }: { errorsOnly?: boolean }) {

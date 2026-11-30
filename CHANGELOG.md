@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `rig_open` opens a rig in the Blender window on a chosen animation. Saving there (Ctrl+S) re-renders the sprites automatically through the bridge, and Squarel refuses to write `rig.blend` while Blender has it open.
 - Animated arts get `preview.png` and `preview.json` (all frames, timing, tags) for the Launcher.
 - `pnpm blender:check` reports the Blender version Squarel will use; Steam installs of Blender are found too.
+- Launcher: a Blender tab (version, rigs, last render; install with winget or pick `blender.exe`), art cards that play their animation on hover with a right-click menu (Mở bằng Aseprite / Blender / Hiện trong thư mục), an art page with an animation player and where each motion came from, and a toast when a Blender save re-renders the sprites.
 
 ### Changed
 

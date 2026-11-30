@@ -588,12 +588,20 @@ export type Channel = keyof typeof CHANNELS
 export type ChannelInput<C extends Channel> = z.infer<(typeof CHANNELS)[C]['input']>
 export type ChannelOutput<C extends Channel> = z.infer<(typeof CHANNELS)[C]['output']>
 
+export const rigEventSchema = z.union([
+  z.object({ type: z.literal('rendering'), ref: str(140) }),
+  z.object({ type: z.literal('rendered'), ref: str(140), ok: z.boolean(), text: str(2000) }),
+])
+export type RigEvent = z.infer<typeof rigEventSchema>
+
 /** Events main pushes to the renderer. `components:changed` is a signal: refetch `components:list`. */
 export const EVENTS = {
   'presence:changed': z.array(presenceGroupSchema),
   'task:event': taskEventSchema,
   'components:changed': z.null(),
   'checks:changed': checksSnapshotSchema,
+  /** A Blender save is re-rendering a rig (ref = the parts art). */
+  'rig:event': rigEventSchema,
 } as const
 export type EventName = keyof typeof EVENTS
 export type EventPayload<E extends EventName> = z.infer<(typeof EVENTS)[E]>
@@ -643,6 +651,7 @@ export interface SquarelApi {
   closeWindow(): Promise<void>
   onPresenceChanged(cb: (groups: PresenceGroup[]) => void): Unsubscribe
   onTaskEvent(cb: (e: TaskEvent) => void): Unsubscribe
+  onRigEvent(cb: (e: RigEvent) => void): Unsubscribe
   onComponentsChanged(cb: () => void): Unsubscribe
   onChecksChanged(cb: (s: ChecksSnapshot) => void): Unsubscribe
 }

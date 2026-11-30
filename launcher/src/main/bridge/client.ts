@@ -27,8 +27,14 @@ interface Waiter<T> {
   timer: unknown
 }
 
+/** A Blender save re-rendering a rig (Squarel's bridge `rig.rendering` / `rig.rendered`); ref = parts art. */
+export type RigEvent =
+  | { type: 'rendering'; ref: string }
+  | { type: 'rendered'; ref: string; ok: boolean; text: string }
+
 /** A connection that already answered `status`. Closing (either side) rejects everything pending. */
 export class BridgeConnection {
+  private rigCbs: ((e: RigEvent) => void)[] = []
   private statusWaiters: Waiter<BridgeStatus>[] = []
   private toolWaiters = new Map<string, Waiter<string>>()
   private closeCbs: (() => void)[] = []
@@ -98,16 +104,29 @@ export class BridgeConnection {
     this.handleClose()
   }
 
+  /** Rig render events pushed by the bridge to every client. */
+  onRig(cb: (e: RigEvent) => void): void {
+    this.rigCbs.push(cb)
+  }
+
   /** @internal */
   handleMessage(m: {
     type?: string
     id?: string
     ok?: boolean
     text?: string
+    ref?: unknown
     clients?: unknown
     version?: unknown
   }) {
-    if (m.type === 'status') {
+    if ((m.type === 'rig.rendering' || m.type === 'rig.rendered') && typeof m.ref === 'string') {
+      const ref = m.ref.slice(0, 140)
+      const e: RigEvent =
+        m.type === 'rig.rendering'
+          ? { type: 'rendering', ref }
+          : { type: 'rendered', ref, ok: m.ok === true, text: String(m.text ?? '').slice(0, 2000) }
+      for (const cb of this.rigCbs) cb(e)
+    } else if (m.type === 'status') {
       const w = this.statusWaiters.shift()
       if (!w) return
       this.d.clearTimer(w.timer)

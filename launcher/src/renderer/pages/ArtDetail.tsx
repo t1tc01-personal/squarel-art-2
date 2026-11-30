@@ -69,6 +69,15 @@ export function ArtDetailPage({ artRef }: { artRef: string }) {
     )
   }, [artRef])
   useEffect(load, [load])
+  // A Blender save re-rendered this rig: show the new frames.
+  useEffect(
+    () =>
+      api.onRigEvent((e) => {
+        if (e.type !== 'rendered' || !e.ok) return
+        if (e.ref === artRef || e.ref === detail?.partsRef) load()
+      }),
+    [artRef, detail?.partsRef, load],
+  )
 
   const closeMenu = useCallback((refocus: boolean) => {
     setMenu(null)

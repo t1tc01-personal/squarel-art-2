@@ -59,6 +59,11 @@ test('window.squarel exposes only the typed API and main validates calls', async
         'openWorkspaceFolder',
         'legacyArts',
         'importArt',
+        'rigSummary',
+        'artPreview',
+        'artDetail',
+        'openWith',
+        'onRigEvent',
       ].sort(),
     )
     expect(r.schema).toBe(1)

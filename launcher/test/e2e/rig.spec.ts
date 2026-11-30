@@ -119,6 +119,33 @@ test.describe('art detail page', () => {
   })
 })
 
+test.describe('Blender save toast', () => {
+  test('shows "đang render…" when Blender saves, then "Xong · version · N chuyển động"', async () => {
+    const { app, page, close } = await open('fixtures/rig-project')
+    try {
+      await app.evaluate(() =>
+        (globalThis as unknown as { __squarelTest: { rigEvent(e: unknown): void } }).__squarelTest.rigEvent({
+          type: 'rendering',
+          ref: 'game-dungeon/knight',
+        }),
+      )
+      await expect(page.getByText('Blender vừa lưu rig · đang render…')).toBeVisible()
+      await app.evaluate(() =>
+        (globalThis as unknown as { __squarelTest: { rigEvent(e: unknown): void } }).__squarelTest.rigEvent({
+          type: 'rendered',
+          ref: 'game-dungeon/knight',
+          ok: true,
+          text: 'Rendered knight-sprites v000016: walk 4 frames (332 ms), jump 2 frames (200 ms). Outline gaps 0, clipped frames 0, blink 3, orphan 1.',
+        }),
+      )
+      await expect(page.getByText('Xong · v000016 · 2 chuyển động')).toBeVisible()
+      await expect(page.getByText('Blender vừa lưu rig · đang render…')).toHaveCount(0)
+    } finally {
+      await close()
+    }
+  })
+})
+
 test.describe('Blender tab', () => {
   test('shows version, rigs and the last render, without an updates tab', async () => {
     const { page, close } = await open('fixtures/rig-project')

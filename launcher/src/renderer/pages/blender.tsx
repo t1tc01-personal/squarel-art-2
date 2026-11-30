@@ -13,7 +13,7 @@ import { ago } from '../format'
 const W = 110
 const H = 38
 /** Dashed ground line under the mannequins. */
-const GROUND = Array.from({ length: 26 }, (_, i) => 56 + i * 2)
+const GROUND = Array.from({ length: 22 }, (_, i) => 46 + i * 2)
 /** One mannequin, 12×26 cells on the banner grid, feet on y = 32. */
 const BODY = [
   { x: 4, y: 0, w: 4, h: 4 }, // head
@@ -51,9 +51,19 @@ function Mannequin({ x, rigged }: { x: number; rigged?: boolean }) {
   return (
     <g transform={`translate(${x} 6)`}>
       {BODY.map((b) => (
-        <rect key={`${b.x}-${b.y}`} {...b} fill={rigged ? '#5A6988' : '#3B4458'} />
+        <rect
+          key={`${b.x}-${b.y}`}
+          x={b.x}
+          y={b.y}
+          width={b.w}
+          height={b.h}
+          fill={rigged ? '#94B0C2' : '#566C86'}
+        />
       ))}
-      {rigged && BONES.map((b) => <rect key={`b${b.x}-${b.y}`} {...b} fill="#FFD23F" />)}
+      {rigged &&
+        BONES.map((b) => (
+          <rect key={`b${b.x}-${b.y}`} x={b.x} y={b.y} width={b.w} height={b.h} fill="#FFD23F" />
+        ))}
       {rigged &&
         JOINTS.map(([jx, jy]) => (
           <rect key={`j${jx}-${jy}`} x={jx - 0.5} y={jy - 0.5} width={1} height={1} fill="#29ADFF" />
@@ -79,9 +89,9 @@ export function BlenderHero() {
       {dots.map((d) => (
         <rect key={`${d.x}-${d.y}`} x={d.x} y={d.y} width={0.3} height={0.3} className="blender-hero-dot" />
       ))}
-      <Mannequin x={62} />
-      <Mannequin x={76} />
-      <Mannequin x={90} rigged />
+      <Mannequin x={50} />
+      <Mannequin x={64} />
+      <Mannequin x={78} rigged />
       {GROUND.map((x) => (
         <rect key={x} x={x} y={32.5} width={1} height={0.4} className="blender-hero-ground" />
       ))}

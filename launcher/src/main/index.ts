@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell } from 'electron'
-import type { EventName, EventPayload } from '../shared/ipc'
+import { type EventName, type EventPayload, rigEventSchema } from '../shared/ipc'
 import { type BridgeSupervisor, createBridgeSupervisor } from './bridge/supervisor'
 import type { BridgeState } from './bridge/types'
 import { createDeps, type Deps } from './deps'
@@ -118,6 +118,8 @@ interface TestSink {
   trayClick(label: string): boolean
   /** Fake mode: a file of the in-memory fs (what main wrote), null when it does not exist. */
   readFile(path: string): Promise<string | null>
+  /** Pushes a rig event as if the bridge had sent it (Blender-save toast). */
+  rigEvent(e: unknown): void
 }
 const testSink: TestSink | undefined = TEST_MODE
   ? {
@@ -132,6 +134,10 @@ const testSink: TestSink | undefined = TEST_MODE
       trayItems: async () => [],
       trayClick: () => false,
       readFile: async () => null,
+      rigEvent: (e) => {
+        const r = rigEventSchema.safeParse(e)
+        if (r.success) send('rig:event', r.data)
+      },
     }
   : undefined
 if (testSink) (globalThis as { __squarelTest?: TestSink }).__squarelTest = testSink
@@ -440,7 +446,12 @@ async function startServices(): Promise<IpcHandlers> {
       supPort = await readPort()
       if (!state.squarelDir) return
       sup = createBridgeSupervisor({ port: supPort, squarelDir: state.squarelDir }, supDeps)
-      unsubscribeBridge = sup.onChange(() => void pushPresence())
+      const offPresence = sup.onChange(() => void pushPresence())
+      const offRig = sup.onRigEvent((e) => send('rig:event', e))
+      unsubscribeBridge = () => {
+        offPresence()
+        offRig()
+      }
       await sup.start()
     })
   }

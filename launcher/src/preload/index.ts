@@ -58,6 +58,7 @@ const api: SquarelApi = {
   closeWindow: () => call('window:close'),
   onPresenceChanged: (cb) => subscribe('presence:changed', cb),
   onTaskEvent: (cb) => subscribe('task:event', cb),
+  onRigEvent: (cb) => subscribe('rig:event', cb),
   onComponentsChanged: (cb) => subscribe('components:changed', () => cb()),
   onChecksChanged: (cb) => subscribe('checks:changed', cb),
 }

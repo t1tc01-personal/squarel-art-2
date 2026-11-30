@@ -149,7 +149,13 @@ function Overview({ c, checks, checked }: { c: ComponentView; checks: CheckResul
         ) : connected ? (
           <span className="banner-pill is-ok">Đã kết nối · {tool.subtitle}</span>
         ) : (
-          <span className="banner-pill is-idle">{c.installed ? 'Chưa kết nối bridge' : c.levelLabel}</span>
+          <span className={`banner-pill ${c.id === 'blender' && c.installed ? 'is-ok' : 'is-idle'}`}>
+            {c.id === 'blender' && c.installed
+              ? `Đã cài · ${c.name} ${c.version ?? ''}`.trim()
+              : c.installed
+                ? 'Chưa kết nối bridge'
+                : c.levelLabel}
+          </span>
         )}
         <h2 className="banner-title">{c.name}</h2>
         {!showJob && <p className="banner-text">{c.description}</p>}

@@ -26,7 +26,7 @@
  * probe/connect attempt and one timer exist at a time.
  */
 import type { BridgeChild, Deps } from '../deps'
-import { type BridgeConnection, bridgeUrl, connectBridge } from './client'
+import { type BridgeConnection, bridgeUrl, connectBridge, type RigEvent } from './client'
 import type { BridgeClientInfo, BridgeMode, BridgeState } from './types'
 
 export interface BridgeSupervisorOptions {
@@ -43,6 +43,8 @@ export interface BridgeSupervisor {
   state(): BridgeState
   onChange(cb: (s: BridgeState) => void): () => void
   sendTool(name: string, input: unknown, ref?: string): Promise<string>
+  /** Rig render events of whichever bridge connection is current. */
+  onRigEvent(cb: (e: RigEvent) => void): () => void
   /** Synchronous last-resort for process exit / crash paths: kills our own child (never an attached bridge) and stops. */
   killOwnChild(): void
 }
@@ -50,7 +52,10 @@ export interface BridgeSupervisor {
 const PROBE_MS = 1500
 const TOOL_MS = 5000
 /** Tools that may start a program first (open_in_editor launches Aseprite) get longer. */
-const SLOW_TOOL_MS = new Map<string, number>([['open_in_editor', 60_000]])
+const SLOW_TOOL_MS = new Map<string, number>([
+  ['open_in_editor', 60_000],
+  ['rig_open', 60_000],
+])
 
 /** Per-call reply timeout of a bridge tool. */
 export function toolTimeoutMs(name: string): number {
@@ -85,6 +90,7 @@ function sameClients(a: BridgeClientInfo[], b: BridgeClientInfo[]): boolean {
 }
 
 export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): BridgeSupervisor {
+  const rigCbs: ((e: RigEvent) => void)[] = []
   const { port, squarelDir } = opts
   const pollMs = opts.pollMs ?? 5000
   const foreignRetryMs = opts.foreignRetryMs ?? 30_000
@@ -257,6 +263,9 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
 
   function use(c: BridgeConnection, clients: BridgeClientInfo[], mode: 'attached' | 'own', e: number) {
     conn = c
+    c.onRig((ev) => {
+      if (conn === c) for (const cb of [...rigCbs]) cb(ev)
+    })
     pollMisses = 0
     ownFailSince = undefined
     set(mode, clients)
@@ -340,6 +349,14 @@ export function createBridgeSupervisor(opts: BridgeSupervisorOptions, d: Deps): 
       child = undefined
       c?.kill()
       set('down', [])
+    },
+
+    onRigEvent(cb) {
+      rigCbs.push(cb)
+      return () => {
+        const i = rigCbs.indexOf(cb)
+        if (i >= 0) rigCbs.splice(i, 1)
+      }
     },
 
     sendTool(name, input, ref) {

@@ -84,6 +84,13 @@ pnpm blender:check
 
 Lệnh in phiên bản và đường dẫn, báo lỗi nếu không có Blender 4.2 trở lên. Squarel tìm Blender theo thứ tự: `BLENDER_PATH`, bản mới nhất trong `Program Files\Blender Foundation`, rồi bản Steam.
 
+## Trong Squarel Art Launcher
+
+- **Tab Blender** (thêm từ Thư viện tích hợp): phiên bản Blender tìm thấy, số rig và chuyển động trong mọi dự án, lần render gần nhất. Nút **Mở Blender**; menu ▾ có **Mở rig…** (chọn art có rig) và **Mở thư mục cài đặt**. Tab Cài đặt cho chọn `blender.exe` (ghi `BLENDER_PATH`); Health chạy `pnpm blender:check` và render thử. Chưa có add-on nên Blender không hiện "đã kết nối" trong panel Kết nối.
+- **Thẻ art trong Dự án**: art có rig mang nhãn "Rig · N chuyển động", rê chuột thì ảnh chạy chuyển động đầu tiên. Chuột phải (hoặc nút ⋯, Shift+F10) mở menu: Mở bằng Aseprite, Mở bằng Blender, Hiện trong thư mục. Công cụ chưa cài thì mục mờ đi, bấm vào sẽ sang trang công cụ đó; art chưa có rig thì "Mở bằng Blender" tắt.
+- **Trang chi tiết art** (bấm vào thẻ): player phóng to (chạy/dừng, 0.5×/1×/2×), danh sách chuyển động kèm nguồn: "AI · lời bạn yêu cầu", "Sửa trong Blender" hoặc "Tự làm". Chuột phải một chuyển động → Mở bằng Blender chọn sẵn chuyển động đó. Thẻ "Lần render gần nhất" lấy từ `rig/last-render.json`.
+- **Khi bạn lưu trong Blender**: góc dưới phải hiện "Blender vừa lưu rig · đang render…", xong thì "Xong · v… · N chuyển động"; trang chi tiết art tự tải lại.
+
 ## Thiết lập render
 
 Squarel chạy `blender -b --factory-startup [rig.blend] --python integrations/blender/squarel_rig/job.py -- job.json result.json`:

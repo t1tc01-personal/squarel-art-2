@@ -10,6 +10,7 @@
 .art-title-row {
   display: flex;
   align-items: center;
+  margin-top: 4px;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -206,4 +207,9 @@
 }
 .anim-chip.is-edited {
   color: var(--accent-blender);
+}
+
+.art-title-row .page-title {
+  margin: 0;
+  padding: 0;
 }
