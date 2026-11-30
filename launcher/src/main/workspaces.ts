@@ -930,7 +930,7 @@ export async function artDetail(ctx: WorkspaceCtx, ref: string): Promise<ArtDeta
         }
       : undefined
   return {
-    art: { ...view, ref, folder: join(a.artsDir, a.art.slug) },
+    art: { ...view, ref, folder: join(a.artsDir, a.art.slug), projectName: a.entry.name },
     animations,
     openInBlender: partsSlug ? await blenderOpenFor(ctx, a.artsDir, partsSlug) : false,
     ...(partsSlug ? { partsRef: `${project}/${partsSlug}` } : {}),

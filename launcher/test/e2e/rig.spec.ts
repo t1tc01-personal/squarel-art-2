@@ -72,6 +72,53 @@ test.describe('art cards: rig badge and right-click menu', () => {
   })
 })
 
+test.describe('art detail page', () => {
+  test('lists animations with their source; a row plays in the player; Blender is "Chưa cài"', async () => {
+    const { page, close } = await open('fixtures/rig-noblender')
+    try {
+      const card = await openProject(page)
+      await card.getByRole('button', { name: 'Xem Hiệp sĩ' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Hiệp sĩ' })).toBeVisible()
+      const list = content(page).getByRole('region', { name: 'Chuyển động' })
+      await expect(list.getByRole('heading')).toHaveText('Chuyển động · 2')
+      await expect(list.getByRole('listitem', { name: 'walk' })).toContainText('AI · đi bộ chậm rãi')
+      await expect(list.getByRole('listitem', { name: 'jump' })).toContainText('Sửa trong Blender')
+      const player = content(page).getByTestId('anim-player')
+      await expect(player).toContainText('walk')
+      await list.getByRole('button', { name: 'Xem jump' }).click()
+      await expect(player).toContainText('jump')
+      await list.getByRole('button', { name: 'Mở menu của jump' }).click()
+      const blender = page.getByRole('menuitem', { name: /Mở bằng Blender/ })
+      await expect(blender).toHaveAttribute('aria-disabled', 'true')
+      await expect(blender).toContainText('Chưa cài')
+      await expect(content(page).getByText('Đang mở trong Blender')).toHaveCount(0)
+    } finally {
+      await close()
+    }
+  })
+
+  test('with Blender open on the rig: pill, last render, and the row menu opens Blender on that animation', async () => {
+    const { app, page, close } = await open('fixtures/rig-project')
+    try {
+      const card = await openProject(page)
+      await card.getByRole('button', { name: 'Xem Hiệp sĩ' }).click()
+      await expect(content(page).getByText('Đang mở trong Blender · tự render khi lưu')).toBeVisible()
+      await expect(content(page).getByTestId('card-last-render')).toContainText('v000015')
+      await expect(content(page).getByTestId('card-last-render')).toContainText(
+        'jump: frame 1 chạm mép khung',
+      )
+      const list = content(page).getByRole('region', { name: 'Chuyển động' })
+      await list.getByRole('listitem', { name: 'jump' }).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: /Mở bằng Blender/ }).click()
+      await expect
+        .poll(async () => (await sink(app)).bridgeTools.at(-1))
+        .toEqual({ name: 'rig_open', input: { animation: 'jump' }, ref: 'game-dungeon/knight' })
+    } finally {
+      await close()
+    }
+  })
+})
+
 test.describe('Blender tab', () => {
   test('shows version, rigs and the last render, without an updates tab', async () => {
     const { page, close } = await open('fixtures/rig-project')

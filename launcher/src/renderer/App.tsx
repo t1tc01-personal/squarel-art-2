@@ -6,6 +6,7 @@ import { AppRail } from './layout/AppRail'
 import { ConnectionsPanel } from './layout/ConnectionsPanel'
 import { TitleBar } from './layout/TitleBar'
 import { NavProvider, useNav } from './nav'
+import { ArtDetailPage } from './pages/ArtDetail'
 import { Home } from './pages/Home'
 import { Integration } from './pages/Integration'
 import { Library } from './pages/Library'
@@ -25,6 +26,7 @@ function CurrentPage() {
   if (page === 'settings') return <Settings />
   if ('project' in page) return <ProjectDetail key={page.project} id={page.project} tab={page.tab} />
   if ('integration' in page) return <Integration id={page.integration} tab={page.tab} />
+  if ('art' in page) return <ArtDetailPage key={page.art} artRef={page.art} />
   return <System tab={page.system} />
 }
 

@@ -17,6 +17,8 @@ export type Page =
   | 'projects'
   | 'project-new'
   | { project: string; tab: ProjectTab }
+  /** Art · chi tiết: `art` is `<project id>/<art id>`. */
+  | { art: string }
   | 'library'
   | { integration: string; tab: IntegrationTab }
   | { system: SystemTab }
@@ -49,7 +51,7 @@ export function useNav(): Nav {
 export function railKey(p: Page): string {
   if (p === 'project-new') return 'projects'
   if (typeof p === 'string') return p
-  if ('project' in p) return 'projects'
+  if ('project' in p || 'art' in p) return 'projects'
   if ('integration' in p) return `int:${p.integration}`
   return 'system'
 }

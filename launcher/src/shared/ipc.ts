@@ -420,7 +420,7 @@ export type ArtPreview = z.infer<typeof artPreviewSchema>
 
 /** Art · chi tiết: the art, each animation of its rig (with its source), the last render. */
 export const artDetailSchema = z.object({
-  art: artViewSchema.extend({ ref: z.string().regex(ART_REF), folder: str(1000) }),
+  art: artViewSchema.extend({ ref: z.string().regex(ART_REF), folder: str(1000), projectName: str(300) }),
   animations: z
     .array(
       z.object({

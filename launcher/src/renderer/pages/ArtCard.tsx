@@ -103,8 +103,9 @@ export function RigBadge({ count }: { count: number }) {
   )
 }
 
-export function ArtCard({ project, art, onOpen }: { project: string; art: ArtView; onOpen?(): void }) {
+export function ArtCard({ project, art }: { project: string; art: ArtView }) {
   const ref = `${project}/${art.slug}`
+  const { go } = useNav()
   const menuFor = useArtMenu()
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [preview, setPreview] = useState<ArtPreview | null>(null)
@@ -148,7 +149,12 @@ export function ArtCard({ project, art, onOpen }: { project: string; art: ArtVie
         }
       }}
     >
-      <button type="button" className="ws-art-open" aria-label={`Xem ${art.name}`} onClick={onOpen}>
+      <button
+        type="button"
+        className="ws-art-open"
+        aria-label={`Xem ${art.name}`}
+        onClick={() => go({ art: ref })}
+      >
         <span className="ws-art-thumb">
           {preview && hover ? (
             <span className="ws-thumb" style={{ width: 64, height: 64 }}>
