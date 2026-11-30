@@ -35,7 +35,7 @@ import { readLogs } from './logs'
 import { appPaths } from './paths'
 import { buildPresence } from './presence'
 import { redactText } from './redact'
-import { loadRegistry, type Registry, viewComponents } from './registry/registry'
+import { detectIntegration, loadRegistry, type Registry, viewComponents } from './registry/registry'
 import {
   ASEPRITE_EULA,
   cloneArgv,
@@ -747,11 +747,11 @@ export function createIpcHandlers(ctx: IpcContext): IpcHandlers {
       const s = await getState()
       const env = await readEnv(s)
       const name = app === 'blender' ? 'Blender' : 'Aseprite'
-      const views = await viewComponents(await registry(s), s, env, d, {
-        launcherVersion: ctx.launcherVersion,
-        isDev: ctx.isDev,
-      })
-      if (!views.find((v) => v.id === app)?.installed) throw new IpcError(`${name} chưa được cài`)
+      // Only this tool's own detection: no update checks over the network, no other tools.
+      const integration = (await registry(s)).integrations.find((i) => i.manifest.id === app)
+      const found =
+        s.selected.includes(app) && integration ? await detectIntegration(integration, env, d) : undefined
+      if (!found?.installed) throw new IpcError(`${name} chưa được cài`)
       try {
         await ctx.bridgeTool(
           app === 'blender' ? 'rig_open' : 'open_in_editor',

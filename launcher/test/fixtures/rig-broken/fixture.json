@@ -1,0 +1,262 @@
+{
+  "now": "2026-01-01T12:00:00.000Z",
+  "state": {
+    "setupStep": "done",
+    "selected": [
+      "aseprite"
+    ],
+    "closeToTray": true
+  },
+  "env": {
+    "DATA_DIR": "{root}\\data",
+    "ASEPRITE_PATH": "{root}\\tools\\aseprite\\Aseprite.exe",
+    "BRIDGE_PORT": "4321"
+  },
+  "copy": {
+    "{root}/squarel/integrations/aseprite/integration.json": "../../../../integrations/aseprite/integration.json",
+    "{root}/squarel/integrations/aseprite/icon.png": "../../../../integrations/aseprite/icon.png",
+    "{root}/squarel/integrations/aseprite/squarel/package.json": "../../../../integrations/aseprite/squarel/package.json",
+    "{root}/squarel/integrations/blender/integration.json": "../../../../integrations/blender/integration.json",
+    "{root}/squarel/integrations/blender/icon.png": "../../../../integrations/blender/icon.png",
+    "{root}/squarel/integrations/catalog.json": "../../../../integrations/catalog.json",
+    "{root}/work/game-dungeon/squarel_art/knight/thumb.png": "../rig-project/thumb.png",
+    "{root}/work/game-dungeon/squarel_art/knight-sprites/thumb.png": "../rig-project/thumb.png",
+    "{root}/work/game-dungeon/squarel_art/knight-sprites/preview.png": "broken.png"
+  },
+  "run": {
+    "{root}\\tools\\aseprite\\Aseprite.exe -b --version": {
+      "code": 0,
+      "lines": [
+        "Aseprite 1.3.18.6-x64"
+      ]
+    },
+    "node --version": {
+      "code": 0,
+      "lines": [
+        "v24.19.0"
+      ]
+    },
+    "git --version": {
+      "code": 0,
+      "lines": [
+        "git version 2.55.0.windows.1"
+      ]
+    },
+    "pnpm -v": {
+      "code": 0,
+      "lines": [
+        "10.20.0"
+      ]
+    },
+    "claude --version": {
+      "code": 0,
+      "lines": [
+        "2.1.330 (Claude Code)"
+      ]
+    },
+    "git ls-remote --tags --refs https://github.com/t1tc01-personal/squarel-art-2.git": {
+      "code": 0,
+      "lines": [
+        "0000000000000000000000000000000000000000\trefs/tags/v0.4.6",
+        "1111111111111111111111111111111111111111\trefs/tags/v0.4.7"
+      ]
+    },
+    "git ls-remote --tags --refs https://github.com/aseprite/aseprite.git": {
+      "code": 0,
+      "lines": [
+        "2222222222222222222222222222222222222222\trefs/tags/v1.3.19"
+      ]
+    },
+    "{root}\\tools\\blender\\blender.exe --version": {
+      "code": 0,
+      "lines": [
+        "Blender 4.5.1 LTS"
+      ]
+    }
+  },
+  "alivePids": [
+    4101,
+    4242
+  ],
+  "bridge": {
+    "mode": "own",
+    "port": 4321,
+    "since": "2026-01-01T11:00:00.000Z",
+    "clients": []
+  },
+  "files": {
+    "{root}/squarel/package.json": {
+      "name": "squarel-art",
+      "version": "0.4.6"
+    },
+    "{root}/squarel/node_modules/.modules.yaml": "layoutVersion: 5",
+    "{root}/tools/aseprite/Aseprite.exe": "",
+    "{root}/data/workspaces/game-dungeon.json": {
+      "schema": 1,
+      "id": "game-dungeon",
+      "name": "Game dungeon",
+      "folder": "{root}\\work\\game-dungeon",
+      "createdAt": "2025-12-01T09:00:00.000Z"
+    },
+    "{root}/work/game-dungeon/.squarel/project.json": {
+      "schema": 1,
+      "id": "game-dungeon",
+      "name": "Game dungeon"
+    },
+    "{root}/work/game-dungeon/squarel_art/knight/project.json": {
+      "slug": "knight",
+      "name": "Hiệp sĩ",
+      "updatedAt": "2026-01-01T11:50:00.000Z",
+      "head": "v000003"
+    },
+    "{root}/work/game-dungeon/squarel_art/knight/rig/rig.json": {
+      "schema": 1,
+      "template": "humanoid-side",
+      "parts": "knight",
+      "sprites": "knight-sprites",
+      "canvas": 72,
+      "offset": [
+        0,
+        0
+      ],
+      "pivot": [
+        36,
+        60
+      ],
+      "joints": {},
+      "outline": {},
+      "partsVersion": "v000003",
+      "animations": [
+        {
+          "name": "walk",
+          "motion": "walk",
+          "speed": 1,
+          "amplitude": 1,
+          "edited": false
+        },
+        {
+          "name": "jump",
+          "motion": "jump",
+          "speed": 1,
+          "amplitude": 1,
+          "edited": true
+        }
+      ]
+    },
+    "{root}/work/game-dungeon/squarel_art/knight/rig/motions/walk.json": {
+      "schema": 1,
+      "id": "walk",
+      "template": "humanoid-side",
+      "name": "Walk",
+      "description": "Đi bộ chậm",
+      "loop": true,
+      "fps": 12,
+      "length": 4,
+      "keys": [
+        {
+          "f": 0,
+          "rot": {}
+        }
+      ],
+      "generated": {
+        "by": "ai",
+        "prompt": "đi bộ chậm rãi như đang tuần tra",
+        "at": "2026-01-01T11:00:00.000Z"
+      }
+    },
+    "{root}/work/game-dungeon/squarel_art/knight/rig/motions/jump.json": {
+      "schema": 1,
+      "id": "jump",
+      "template": "humanoid-side",
+      "name": "Jump",
+      "description": "Nhảy",
+      "loop": false,
+      "fps": 10,
+      "length": 2,
+      "keys": [
+        {
+          "f": 0,
+          "rot": {}
+        }
+      ]
+    },
+    "{root}/work/game-dungeon/squarel_art/knight/rig/last-render.json": {
+      "versionId": "v000015",
+      "at": "2026-01-01T11:58:00.000Z",
+      "sprites": "knight-sprites",
+      "frames": 6,
+      "animations": [
+        {
+          "name": "walk",
+          "frames": 4
+        },
+        {
+          "name": "jump",
+          "frames": 2
+        }
+      ],
+      "outlineGaps": 0,
+      "warnings": [
+        "jump: frame 1 chạm mép khung"
+      ]
+    },
+    "{root}/work/game-dungeon/squarel_art/knight-sprites/project.json": {
+      "slug": "knight-sprites",
+      "name": "Hiệp sĩ · sprites",
+      "updatedAt": "2026-01-01T11:58:00.000Z",
+      "head": "v000015"
+    },
+    "{root}/work/game-dungeon/squarel_art/knight-sprites/preview.json": {
+      "head": "v000015",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": [
+        {
+          "x": 0,
+          "durationMs": 83
+        },
+        {
+          "x": 8,
+          "durationMs": 83
+        },
+        {
+          "x": 16,
+          "durationMs": 83
+        },
+        {
+          "x": 24,
+          "durationMs": 83
+        },
+        {
+          "x": 32,
+          "durationMs": 100
+        },
+        {
+          "x": 40,
+          "durationMs": 100
+        }
+      ],
+      "tags": [
+        {
+          "name": "walk",
+          "from": 0,
+          "to": 3
+        },
+        {
+          "name": "jump",
+          "from": 4,
+          "to": 5
+        }
+      ],
+      "rig": {
+        "parts": "knight"
+      }
+    },
+    "{root}/work/game-dungeon/squarel_art/apple/project.json": {
+      "slug": "apple",
+      "name": "Táo",
+      "updatedAt": "2026-01-01T10:00:00.000Z",
+      "head": "v000001"
+    }
+  }
+}

@@ -204,7 +204,7 @@ export function ArtDetailPage({ artRef }: { artRef: string }) {
             {preview && total > 0 && (
               <>
                 <div className="anim-progress" aria-hidden="true">
-                  {Array.from({ length: total }, (_, i) => i).map((i) => (
+                  {Array.from({ length: Math.min(total, 240) }, (_, i) => i).map((i) => (
                     <span key={i} className={i <= frame ? 'is-on' : ''} />
                   ))}
                 </div>

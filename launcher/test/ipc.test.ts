@@ -1081,3 +1081,97 @@ describe('arts with a rig: info, preview, detail and open-with', () => {
     })
   })
 })
+
+describe('odd but valid rig files never break a page', () => {
+  const ARTS = join(FOLDER_A, 'squarel_art')
+  const odd = {
+    [join(ARTS, 'cat', 'rig', 'rig.json')]: JSON.stringify({
+      template: 'humanoid-side',
+      sprites: 'cat-sprites',
+      animations: [
+        { name: 'walk', motion: 'walk', edited: false },
+        { name: 'huge', motion: 'huge', edited: false },
+      ],
+    }),
+    [join(ARTS, 'cat', 'rig', 'motions', 'walk.json')]: JSON.stringify({ id: 'walk', fps: 0, loop: true }),
+    [join(ARTS, 'cat', 'rig', 'motions', 'huge.json')]: JSON.stringify({
+      id: 'huge',
+      fps: -3.5,
+      loop: false,
+    }),
+    [join(ARTS, 'cat', 'rig', 'last-render.json')]: JSON.stringify({
+      versionId: 'v000007',
+      at: `2026-01-01T11:00:00.000Z${'x'.repeat(100)}`,
+      frames: 1.5,
+      animations: [],
+      outlineGaps: -1,
+      warnings: ['w'.repeat(1000)],
+    }),
+    [join(ARTS, 'cat-sprites', 'project.json')]: JSON.stringify({
+      slug: 'cat-sprites',
+      name: 'Cat sprites',
+      updatedAt: '2026-01-01T09:00:00.000Z',
+      head: 'v000007',
+    }),
+    [join(ARTS, 'cat-sprites', 'preview.json')]: JSON.stringify({
+      head: 'v000007',
+      frameW: 8.5,
+      frameH: -8,
+      frames: Array.from({ length: 4 }, (_, i) => ({ x: i * 8, durationMs: 100 })),
+      tags: [
+        { name: 'walk', from: 0.5, to: 2.7 },
+        { name: 'huge', from: 1, to: 1_000_000_000 },
+        { name: 'backwards', from: 3, to: 1 },
+      ],
+      rig: { parts: 'cat' },
+    }),
+    [join(ARTS, 'cat-sprites', 'preview.png')]: '\x89PNG\r\n\x1a\nstrip',
+  }
+
+  it('arts:detail clamps tags to the frames, fps to a positive number, and the last render to valid values', async () => {
+    const { h } = withAseprite({ files: odd })
+    const d = (await h.handle('arts:detail', APP, { ref: 'a/cat' })) as {
+      animations: { name: string; from: number; to: number; frames: number; fps: number }[]
+      lastRender: { at: string; frames: number; outlineGaps: number; warnings: string[] }
+    }
+    expect(d.animations.map((a) => [a.name, a.from, a.to, a.frames])).toEqual([
+      ['walk', 0, 2, 3],
+      ['huge', 1, 3, 3],
+    ])
+    for (const a of d.animations) expect(a.fps).toBeGreaterThan(0)
+    expect(d.lastRender.at.length).toBeLessThanOrEqual(40)
+    expect(Number.isInteger(d.lastRender.frames)).toBe(true)
+    expect(d.lastRender.outlineGaps).toBe(0)
+    expect(d.lastRender.warnings[0].length).toBeLessThanOrEqual(300)
+  })
+
+  it('arts:preview with a broken frame size returns null instead of failing', async () => {
+    const { h } = withAseprite({ files: odd })
+    expect(await h.handle('arts:preview', APP, { ref: 'a/cat-sprites' })).toBeNull()
+  })
+
+  it('rigs:summary still lists the rig when last-render.json is odd', async () => {
+    const { h } = withAseprite({ files: odd })
+    const r = (await h.handle('rigs:summary', APP, undefined)) as {
+      rigs: { ref: string }[]
+      lastRender?: { at: string; frames: number; outlineGaps: number }
+    }
+    expect(r.rigs.map((x) => x.ref)).toEqual(['a/cat'])
+    expect(r.lastRender?.at.length).toBeLessThanOrEqual(40)
+    expect(r.lastRender?.outlineGaps).toBe(0)
+  })
+
+  it('opening an art never asks the network for newer versions', async () => {
+    const w = withAseprite({ files: odd })
+    const runs: string[] = []
+    const run = w.d.run
+    w.d.run = async (spec) => {
+      runs.push(spec.argv.join(' '))
+      return run(spec)
+    }
+    await w.h.handle('state:set', APP, { selected: ['aseprite'] })
+    await w.h.handle('arts:openWith', APP, { ref: 'a/cat-sprites', app: 'aseprite' })
+    expect(runs.filter((r) => r.includes('ls-remote'))).toEqual([])
+    expect(runs.filter((r) => r.includes('claude') || r.includes('node --version'))).toEqual([])
+  })
+})

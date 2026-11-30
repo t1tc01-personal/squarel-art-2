@@ -58,12 +58,18 @@ export function AnimThumb({
     let i = Math.min(frame ?? 0, b - a)
     let timer: ReturnType<typeof setTimeout> | undefined
     let live = true
+    /** A strip that failed to decode is `complete` with no size: drawing it would throw. */
+    const usable = () => img.complete && img.naturalWidth > 0
     const draw = () => {
       const f = preview.frames[a + i]
-      if (!f || !img.complete) return
+      if (!f || !usable()) return
       g.imageSmoothingEnabled = false
       g.clearRect(0, 0, el.width, el.height)
-      g.drawImage(img, f.x, 0, preview.frameW, preview.frameH, 0, 0, el.width, el.height)
+      try {
+        g.drawImage(img, f.x, 0, preview.frameW, preview.frameH, 0, 0, el.width, el.height)
+      } catch {
+        return // a broken strip shows nothing rather than taking the window down
+      }
       onFrame?.(i)
     }
     const tick = () => {
@@ -74,10 +80,12 @@ export function AnimThumb({
       i = i >= b - a ? 0 : i + 1
       timer = setTimeout(tick, ms)
     }
+    // Several players share one image: each waits with its own listener (onload would keep only the last).
     if (img.complete) tick()
-    else img.onload = tick
+    else img.addEventListener('load', tick, { once: true })
     return () => {
       live = false
+      img.removeEventListener('load', tick)
       if (timer) clearTimeout(timer)
     }
   }, [preview, a, b, playing, speed, frame, onFrame])

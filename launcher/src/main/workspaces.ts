@@ -731,10 +731,10 @@ export async function rigSummary(ctx: WorkspaceCtx): Promise<RigSummary> {
     lastRender = {
       ref,
       name: art.name,
-      at: last.at,
-      frames: typeof last.frames === 'number' ? last.frames : 0,
+      at: last.at.slice(0, 40),
+      frames: count(last.frames),
       animations: Array.isArray(last.animations) ? last.animations.length : 0,
-      outlineGaps: typeof last.outlineGaps === 'number' ? last.outlineGaps : 0,
+      outlineGaps: count(last.outlineGaps),
     }
   }
   return lastRender ? { rigs, lastRender } : { rigs }
@@ -745,6 +745,8 @@ export async function rigSummary(ctx: WorkspaceCtx): Promise<RigSummary> {
 const MAX_PREVIEW = 1024 * 1024
 const MOTION_ID = /^[a-z][a-z0-9-]{0,31}$/
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+/** A count or index from a file: a whole number ≥ 0 (floats floored, negatives and junk → 0). */
+const count = (v: unknown): number => Math.max(0, Math.floor(num(v) ?? 0))
 const text = (v: unknown, max: number): string | undefined =>
   typeof v === 'string' && v.length > 0 ? v.slice(0, max) : undefined
 
@@ -771,19 +773,23 @@ async function previewJson(
 ): Promise<PreviewJson | undefined> {
   const p = await readArtJson(ctx, artsDir, slug, 'preview.json')
   if (!isRecord(p) || !Array.isArray(p.frames) || !Array.isArray(p.tags)) return undefined
-  const frameW = num(p.frameW)
-  const frameH = num(p.frameH)
-  if (!frameW || !frameH || frameW > 4096 || frameH > 4096) return undefined
+  // Frame size may be odd (0, negative, float): the strip is then unusable, but the tags still are.
+  const frameW = Math.min(4096, count(p.frameW))
+  const frameH = Math.min(4096, count(p.frameH))
   const frames = p.frames
     .filter(isRecord)
     .slice(0, 1000)
-    .map((f) => ({ x: Math.max(0, num(f.x) ?? 0), durationMs: Math.max(1, num(f.durationMs) ?? 100) }))
+    .map((f) => ({ x: count(f.x), durationMs: Math.max(1, num(f.durationMs) ?? 100) }))
+  // Tags are whole frame ranges inside the strip; anything else is clipped or dropped.
+  const last = frames.length - 1
   const tags = p.tags
     .filter(isRecord)
     .slice(0, 200)
     .flatMap((t) => {
       const name = text(t.name, 64)
-      return name ? [{ name, from: Math.max(0, num(t.from) ?? 0), to: Math.max(0, num(t.to) ?? 0) }] : []
+      const from = count(t.from)
+      const to = Math.min(last, count(t.to))
+      return name && from <= to ? [{ name, from, to }] : []
     })
   const parts =
     isRecord(p.rig) && typeof p.rig.parts === 'string' && SLUG.test(p.rig.parts) ? p.rig.parts : undefined
@@ -864,6 +870,7 @@ export async function artPreview(ctx: WorkspaceCtx, ref: string): Promise<ArtPre
   const info = await previewJson(ctx, a.artsDir, a.art.slug)
   if (!info) return null
   const png = await readInArt(ctx, a.artsDir, a.art.slug, 'preview.png', MAX_PREVIEW)
+  if (!info.frameW || !info.frameH || !info.frames.length) return null
   if (!png || !png.subarray(0, PNG_SIG.length).equals(PNG_SIG)) return null
   return {
     png: `data:image/png;base64,${png.toString('base64')}`,
@@ -910,7 +917,7 @@ export async function artDetail(ctx: WorkspaceCtx, ref: string): Promise<ArtDeta
       from: t.from,
       to: t.to,
       frames: Math.max(1, t.to - t.from + 1),
-      fps: num(m?.fps) ?? Math.max(1, Math.round(1000 / dur)),
+      fps: (num(m?.fps) ?? 0) > 0 ? (num(m?.fps) as number) : Math.max(1, Math.round(1000 / dur)),
       loop: m?.loop === true,
       source: ra?.edited ? 'edited' : prompt ? 'ai' : 'hand',
       ...(prompt ? { prompt } : {}),
@@ -922,8 +929,8 @@ export async function artDetail(ctx: WorkspaceCtx, ref: string): Promise<ArtDeta
       ? {
           versionId: lr.versionId.slice(0, 40),
           at: lr.at.slice(0, 40),
-          frames: Math.max(0, num(lr.frames) ?? 0),
-          outlineGaps: Math.max(0, num(lr.outlineGaps) ?? 0),
+          frames: count(lr.frames),
+          outlineGaps: count(lr.outlineGaps),
           warnings: Array.isArray(lr.warnings)
             ? lr.warnings.flatMap((w) => (typeof w === 'string' ? [w.slice(0, 300)] : [])).slice(0, 20)
             : [],

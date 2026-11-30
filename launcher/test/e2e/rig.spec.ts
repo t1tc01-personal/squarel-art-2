@@ -119,6 +119,53 @@ test.describe('art detail page', () => {
   })
 })
 
+test.describe('previews that load late or are broken', () => {
+  test('the player draws even when the page is opened from the keyboard (no hover first)', async () => {
+    const { page, close } = await open('fixtures/rig-noblender')
+    try {
+      const card = await openProject(page)
+      await page.mouse.move(2, 2)
+      await card.getByRole('button', { name: 'Xem Hiệp sĩ' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('heading', { level: 1, name: 'Hiệp sĩ' })).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const c = document.querySelector<HTMLCanvasElement>('[data-testid="anim-player"] canvas')
+            const g = c?.getContext('2d')
+            if (!c || !g) return 0
+            const px = g.getImageData(0, 0, c.width, c.height).data
+            let n = 0
+            for (let i = 3; i < px.length; i += 4) if (px[i] > 0) n++
+            return n
+          }),
+        )
+        .toBeGreaterThan(0)
+    } finally {
+      await close()
+    }
+  })
+
+  test('a broken preview.png never blanks the window', async () => {
+    const { page, close } = await open('fixtures/rig-broken')
+    try {
+      const card = await openProject(page)
+      await card.hover()
+      await page.waitForTimeout(300)
+      await page.mouse.move(2, 2)
+      await card.hover()
+      await page.waitForTimeout(300)
+      await expect(rail(page)).toBeVisible()
+      await card.getByRole('button', { name: 'Xem Hiệp sĩ' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Hiệp sĩ' })).toBeVisible()
+      await page.waitForTimeout(300)
+      await expect(rail(page)).toBeVisible()
+    } finally {
+      await close()
+    }
+  })
+})
+
 test.describe('Blender save toast', () => {
   test('shows "đang render…" when Blender saves, then "Xong · version · N chuyển động"', async () => {
     const { app, page, close } = await open('fixtures/rig-project')
