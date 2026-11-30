@@ -323,6 +323,8 @@ export const editorTools = [
         throw new ToolError('UNAVAILABLE', 'no editor integration in this process (run `pnpm bridge`)')
       const ws = ctx.session.workspace
       if (!ws) throw new ToolError('NO_PROJECT', NO_PROJECT_TEXT)
+      // Every stroke would be refused (newer format): say so once instead of on each save.
+      await artStore(ctx).assertArtWritable(slug)
       return { text: await ctx.editor.open(artRef(ws.id, slug)) }
     },
   }),

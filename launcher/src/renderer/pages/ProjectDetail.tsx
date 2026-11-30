@@ -143,7 +143,12 @@ function BriefTab({ w, onSaved }: { w: WorkspaceDetail; onSaved(d: WorkspaceDeta
         hint="Lưu là ghi lại khối Squarel trong AGENTS.md (phần còn lại của file giữ nguyên). Sửa tay trong khối sẽ bị thay ở lần lưu sau."
       />
       <div className="card-actions">
-        <Button type="primary" disabled={busy || !dirty} onClick={() => void save()}>
+        <Button
+          type="primary"
+          disabled={busy || !dirty || !!w.locked}
+          title={w.locked ? 'Cập nhật Squarel để đổi dự án này' : undefined}
+          onClick={() => void save()}
+        >
           {busy ? 'Đang lưu…' : 'Lưu'}
         </Button>
       </div>

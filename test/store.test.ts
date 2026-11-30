@@ -263,11 +263,18 @@ describe('store', () => {
         home: t.dir,
         config: { schema: 1, id: 'w', name: 'W', format: 2 },
       } as unknown as Workspace
+      const before = await store.createProject({ name: 'Knight', doc: spriteDoc(), source: 'claude' })
       const s = new Store(join(t.dir, 'squarel_art'), { project: ws })
       await expect(s.createProject({ name: 'x', doc: spriteDoc(), source: 'claude' })).rejects.toThrow(
         /^Project "w" was saved by a newer Squarel\./,
       )
-      expect(await s.listProjects()).toEqual([])
+      const { doc } = await s.readHead(before.slug)
+      await expect(
+        s.commit(before.slug, { baseVersion: before.head, doc, source: 'claude', label: 'l' }),
+      ).rejects.toMatchObject({ code: 'NEWER_FORMAT' })
+      expect((await s.listProjects()).map((p) => p.slug)).toEqual(['knight'])
+      // Viewing and exporting still work in a locked project (spec, Launcher banner).
+      expect(existsSync(await s.writeExport(before.slug, 'a.png', new Uint8Array([1])))).toBe(true)
     })
   })
 

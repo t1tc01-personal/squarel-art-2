@@ -259,6 +259,8 @@ export const aiTools = [
     annotations: { openWorld: true, costly: true },
     async handler(ctx, i) {
       const slug = await artSlug(ctx, i.art)
+      // Before any paid call: the proposal could not be saved into an art of a newer format.
+      await artStore(ctx).assertArtWritable(slug)
       const { versionId, doc } = await artStore(ctx).readHead(slug)
       const palette = paletteInput(doc, i.palette)
       const req = {
@@ -346,6 +348,8 @@ export const aiTools = [
     annotations: { openWorld: true, costly: true },
     async handler(ctx, i) {
       const slug = await artSlug(ctx, i.art)
+      // Before any paid call: the proposal could not be saved into an art of a newer format.
+      await artStore(ctx).assertArtWritable(slug)
       const { versionId, doc } = await artStore(ctx).readHead(slug)
       const frame = doc.frames[i.frame]
       if (!frame) throw new ToolError('INVALID', `frame ${i.frame} out of range`)
@@ -427,6 +431,8 @@ export const aiTools = [
     annotations: { openWorld: true, costly: true },
     async handler(ctx, i) {
       const slug = await artSlug(ctx, i.art)
+      // Before any paid call: the proposal could not be saved into an art of a newer format.
+      await artStore(ctx).assertArtWritable(slug)
       const { versionId, doc } = await artStore(ctx).readHead(slug)
       const req = {
         prompt: i.prompt,

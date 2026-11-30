@@ -906,7 +906,13 @@ export async function artDetail(ctx: WorkspaceCtx, ref: string): Promise<ArtDeta
   const a = await artByRef(ctx, ref)
   if (!a) throw new WorkspaceError('Không tìm thấy art này')
   const project = ref.split('/')[0]
-  const view = await artView(ctx, a.artsDir, a.art, true)
+  const view = await artView(
+    ctx,
+    a.artsDir,
+    a.art,
+    true,
+    projectLock(ctx, await readConfig(ctx.d, a.entry.folder)),
+  )
   let partsSlug: string | undefined
   let spritesSlug: string | undefined
   let rig = await rigJson(ctx, a.artsDir, a.art.slug)
@@ -998,9 +1004,16 @@ async function docSize(
   }
 }
 
-async function artView(ctx: WorkspaceCtx, artsDir: string, a: ArtMeta, withSize: boolean): Promise<ArtView> {
+async function artView(
+  ctx: WorkspaceCtx,
+  artsDir: string,
+  a: ArtMeta,
+  withSize: boolean,
+  /** The project's own lock: every art of a locked project is read-only too. */
+  projectLocked?: { minVersion?: string },
+): Promise<ArtView> {
   const thumb = await thumbIn(ctx, artsDir, a.slug)
-  const locked = artLock(ctx, a)
+  const locked = artLock(ctx, a) ?? projectLocked
   return {
     ...(locked ? { locked } : {}),
     slug: a.slug,
@@ -1080,16 +1093,13 @@ export async function listWorkspaces(ctx: WorkspaceCtx): Promise<WorkspaceSummar
   const out: WorkspaceSummary[] = []
   for (const e of index) {
     const mine = await readArts(ctx, e.folder)
-    const recent = await Promise.all(mine.slice(0, 3).map((a) => artView(ctx, artsDirOf(e.folder), a, false)))
+    const c = await readConfig(ctx.d, e.folder)
+    const pl = projectLock(ctx, c)
+    const recent = await Promise.all(
+      mine.slice(0, 3).map((a) => artView(ctx, artsDirOf(e.folder), a, false, pl)),
+    )
     out.push({
-      ...base(
-        ctx,
-        e,
-        await readConfig(ctx.d, e.folder),
-        mine,
-        counts.get(e.id) ?? 0,
-        duplicateFolder(live, e),
-      ),
+      ...base(ctx, e, c, mine, counts.get(e.id) ?? 0, duplicateFolder(live, e)),
       recent,
     })
   }
@@ -1108,7 +1118,8 @@ async function detail(ctx: WorkspaceCtx, e: IndexEntry): Promise<WorkspaceDetail
     repos.push({ path: r, outside, exists: await isDirectory(ctx.d, resolve(e.folder, r)) })
   }
   const arts = []
-  for (const a of mine) arts.push(await artView(ctx, artsDirOf(e.folder), a, true))
+  const pl = projectLock(ctx, c)
+  for (const a of mine) arts.push(await artView(ctx, artsDirOf(e.folder), a, true, pl))
   const all = await liveSessions(ctx.dataDir, ctx.d)
   const live = all.filter((s) => s.workspace?.id === e.id)
   const sessionList = live.slice(0, 200).map((s) => ({

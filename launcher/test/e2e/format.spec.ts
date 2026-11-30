@@ -51,10 +51,12 @@ test.describe('art or project saved by a newer Squarel', () => {
       await expect(content(page).getByRole('status').filter({ hasText: 'Squarel mới hơn' })).toHaveText(
         'Cần Squarel ≥ 9.0.0Dự án này được lưu bởi Squarel mới hơn (≥ 9.0.0). Cập nhật Squarel để đổi cài đặt; art vẫn xem và xuất được.',
       )
-      await content(page)
-        .getByRole('tablist', { name: 'Mục của Game dungeon' })
-        .getByRole('tab', { name: 'Cài đặt' })
-        .click()
+      await expect(content(page).getByRole('listitem', { name: 'Táo' })).toContainText('Cần Squarel ≥ 9.0.0')
+      const tabs = content(page).getByRole('tablist', { name: 'Mục của Game dungeon' })
+      await tabs.getByRole('tab', { name: 'Cài đặt' }).click()
+      await expect(content(page).getByRole('button', { name: 'Lưu', exact: true })).toBeDisabled()
+      await tabs.getByRole('tab', { name: 'Brief' }).click()
+      await content(page).getByLabel('Mô tả').fill('Mô tả mới')
       await expect(content(page).getByRole('button', { name: 'Lưu', exact: true })).toBeDisabled()
     } finally {
       await close()

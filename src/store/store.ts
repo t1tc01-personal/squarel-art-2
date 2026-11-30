@@ -158,6 +158,8 @@ export class Store {
   log?: Logger
   readonly project?: Workspace
   private readonly readOnly?: string
+  /** Set when `.squarel/project.json` was saved by a newer Squarel: no writes, but exports still work. */
+  private readonly formatLock?: string
   private readonly commitListeners: CommitListener[] = []
 
   /**
@@ -172,8 +174,8 @@ export class Store {
     this.root = resolve(root)
     this.log = o.log
     this.project = o.project
-    this.readOnly =
-      o.readOnly ?? (o.project ? formatBlock(o.project.config, `Project "${o.project.id}"`) : undefined)
+    this.readOnly = o.readOnly
+    this.formatLock = o.project ? formatBlock(o.project.config, `Project "${o.project.id}"`) : undefined
     if (o.hooks !== false) {
       this.onCommit(({ slug, doc }) => this.writeThumb(slug, doc))
       this.onCommit(({ slug, versionId, doc }) => this.writePreview(slug, versionId, doc))
@@ -185,6 +187,7 @@ export class Store {
   /** Throws the store's read-only reason when writes are blocked (duplicate id, legacy store, newer format). */
   assertWritable(): void {
     if (this.readOnly) throw new Error(this.readOnly)
+    if (this.formatLock) throw new NewerFormatError(this.formatLock)
   }
 
   /** Throws NewerFormatError when this art was saved by a Squarel newer than this one (format.ts). */
@@ -256,7 +259,7 @@ export class Store {
 
   /** Create the root and, for a project store, its .gitignore (missing lines are appended, user lines kept). */
   async init(): Promise<void> {
-    if (this.readOnly) return
+    if (this.readOnly || this.formatLock) return
     await mkdir(this.root, { recursive: true })
     if (this.project) {
       const ignore = join(this.root, '.gitignore')
@@ -482,7 +485,7 @@ export class Store {
 
   /** Exports are allowed on an art saved by a newer format: they read it, they never change it. */
   async writeExport(slug: string, name: string, data: Uint8Array): Promise<string> {
-    this.assertWritable()
+    if (this.readOnly) throw new Error(this.readOnly)
     return this.writeFileIn(slug, join('exports', basename(name)), data)
   }
 

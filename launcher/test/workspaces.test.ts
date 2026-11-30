@@ -1033,7 +1033,10 @@ describe('format marks (art or project saved by a newer Squarel)', () => {
   it('a project saved by a newer format is marked and its settings are not rewritten', async () => {
     const w = world(files({ format: 2, minVersion: '0.9.0', extra: 1 }))
     const before = await w.read('D:\\a\\.squarel\\project.json')
-    expect((await getWorkspace(w.ctx, 'a')).locked).toEqual({ minVersion: '0.9.0' })
+    const d = await getWorkspace(w.ctx, 'a')
+    expect(d.locked).toEqual({ minVersion: '0.9.0' })
+    // Every art of a locked project is locked too: the card says so before a click fails.
+    expect(d.arts.find((x) => x.slug === 'plain')?.locked).toEqual({ minVersion: '0.9.0' })
     expect((await listWorkspaces(w.ctx))[0]?.locked).toEqual({ minVersion: '0.9.0' })
     await expect(updateWorkspace(w.ctx, 'a', { name: 'X' })).rejects.toThrow(
       'Dự án này được lưu bởi Squarel mới hơn; cập nhật Squarel để đổi cài đặt',

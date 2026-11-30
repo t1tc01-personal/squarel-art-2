@@ -293,6 +293,19 @@ describe('AI proposals (mock + paid provider double)', () => {
     expect(json.meta.version).toBe(SQUAREL_VERSION)
   })
 
+  it('AI tools and open_in_editor refuse an art saved by a newer Squarel before any paid call', async () => {
+    await call('art_create', { name: 'Paid', width: 16, height: 16 })
+    const f = ctx.arts!.projectPath('paid', 'project.json')
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), format: 2 }))
+    const paidRun = { quality: 'high', variants: 1, confirm_cost: true }
+    await expectCode(call('generate_image', { prompt: 'knight', ...paidRun }), 'NEWER_FORMAT')
+    await expectCode(call('edit_image', { instruction: 'red cape', ...paidRun }), 'NEWER_FORMAT')
+    await expectCode(call('animate', { prompt: 'knight', action: 'walking', ...paidRun }), 'NEWER_FORMAT')
+    expect(paid.calls).toBe(0)
+    ctx.editor = { open: async () => 'opened' } as unknown as ToolContext['editor']
+    await expectCode(call('open_in_editor', { art: 'paid' }), 'NEWER_FORMAT')
+  })
+
   it('paid provider: price first, confirm, budget cap', async () => {
     await call('art_create', { name: 'Paid', width: 16, height: 16 })
     await expectCode(
