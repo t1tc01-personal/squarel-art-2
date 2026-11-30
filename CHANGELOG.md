@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
 ### Added
 
 - Blender rig (needs Blender 4.2+): draw a character as one layer per body part, and `rig_create` builds a rig in Blender headlessly; `rig_animate` applies reviewed motions from a library (speed and amplitude adjustable), and `rig_render` renders them into a sprite art with an unbroken 1 px outline. Edits made in Blender to `rig/rig.blend` are read back and protected. Sprite sheet JSON now carries the pivot, per-frame sockets (`grip`, `tip`) and root motion. `rig_motions` and `rig_templates` list what is available. See docs/blender.md.
@@ -181,7 +183,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `pnpm aseprite:build` to build Aseprite from source for personal use.
 - CLI and Claude Code skills (`/pixel-new`, `/pixel-from-photo`, `/pixel-export`).
 
-[Unreleased]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.6...HEAD
+[Unreleased]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.6...v0.5.0
 [0.4.6]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.3...v0.4.4
