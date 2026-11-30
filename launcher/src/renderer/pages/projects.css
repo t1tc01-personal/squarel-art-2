@@ -530,3 +530,73 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Art cards with a rig (ArtCard.tsx) and the right-click menu (ContextMenu.tsx). */
+.ws-art {
+  position: relative;
+}
+.ws-art-open {
+  all: unset;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  width: 100%;
+}
+.ws-art-open:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+.ws-art-more {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  opacity: 0;
+  cursor: pointer;
+}
+.ws-art:hover .ws-art-more,
+.ws-art:focus-within .ws-art-more,
+.ws-art-more[aria-expanded="true"] {
+  opacity: 1;
+}
+.rig-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, #ffd23f 18%, transparent);
+  color: #ffd23f;
+  font-size: 12px;
+}
+.anim-canvas {
+  image-rendering: pixelated;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ctx-menu {
+  position: fixed;
+  bottom: auto;
+  width: 260px;
+  z-index: 50;
+}
+.ctx-divider {
+  border: 0;
+  border-top: 1px solid var(--border-default);
+  margin: 4px 2px;
+}
+.launch-item.is-muted,
+.launch-item:disabled {
+  color: var(--text-muted);
+}

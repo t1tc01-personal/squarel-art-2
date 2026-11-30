@@ -9,10 +9,9 @@ import { Icon } from '../components/Icon'
 import { LaunchButton } from '../components/LaunchButton'
 import { SubTabs } from '../components/SubTabs'
 import { type ProjectTab, useNav } from '../nav'
+import { ArtCard } from './ArtCard'
 import { useOpenClaude } from './Projects'
 import {
-  ArtThumb,
-  artMeta,
   ConfirmRemove,
   DefaultsEditor,
   exportDirError,
@@ -59,13 +58,7 @@ function Overview({ w }: { w: WorkspaceDetail }) {
         ) : (
           <ul className="ws-art-grid">
             {w.arts.map((a) => (
-              <li key={a.slug} className="card ws-art" aria-label={a.name} data-testid="ws-art">
-                <span className="ws-art-thumb">
-                  <ArtThumb art={a} size={64} />
-                </span>
-                <span className="ws-art-name">{a.name}</span>
-                <span className="row-sub">{artMeta(a)}</span>
-              </li>
+              <ArtCard key={a.slug} project={w.id} art={a} />
             ))}
           </ul>
         )}
