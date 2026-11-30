@@ -376,6 +376,17 @@ export const artViewSchema = z.object({
   head: str(40),
   updatedAt: str(40),
   thumb: str(100_000).optional(),
+  /** Animated art: frame count and tag names (preview.json). */
+  anim: z.object({ frames: z.number().int().min(0), tags: z.array(str(64)).max(200) }).optional(),
+  /** Rig: a parts art (rig/rig.json) or the sprites art it renders; `openInBlender` from rig_open's marker. */
+  rig: z
+    .object({
+      role: z.enum(['parts', 'sprites']),
+      partner: str(64),
+      animations: z.number().int().min(0),
+      openInBlender: z.boolean(),
+    })
+    .optional(),
 })
 export type ArtView = z.infer<typeof artViewSchema>
 
@@ -394,6 +405,61 @@ export const rigSummarySchema = z.object({
     .optional(),
 })
 export type RigSummary = z.infer<typeof rigSummarySchema>
+
+/** Frame strip of an animated art (preview.png written by Squarel) for the launcher's players. */
+export const artPreviewSchema = z.object({
+  png: str(1_500_000),
+  frameW: z.number().int().positive(),
+  frameH: z.number().int().positive(),
+  frames: z.array(z.object({ x: z.number().min(0), durationMs: z.number().positive() })).max(1000),
+  tags: z
+    .array(z.object({ name: str(64), from: z.number().int().min(0), to: z.number().int().min(0) }))
+    .max(200),
+})
+export type ArtPreview = z.infer<typeof artPreviewSchema>
+
+/** Art · chi tiết: the art, each animation of its rig (with its source), the last render. */
+export const artDetailSchema = z.object({
+  art: artViewSchema.extend({ ref: z.string().regex(ART_REF), folder: str(1000) }),
+  animations: z
+    .array(
+      z.object({
+        name: str(64),
+        from: z.number().int().min(0),
+        to: z.number().int().min(0),
+        frames: z.number().int().positive(),
+        fps: z.number().positive(),
+        loop: z.boolean(),
+        source: z.enum(['ai', 'edited', 'hand']),
+        prompt: str(500).optional(),
+      }),
+    )
+    .max(200),
+  openInBlender: z.boolean(),
+  partsRef: z.string().regex(ART_REF).optional(),
+  spritesRef: z.string().regex(ART_REF).optional(),
+  template: str(64).optional(),
+  lastRender: z
+    .object({
+      versionId: str(40),
+      at: str(40),
+      frames: z.number().int().min(0),
+      outlineGaps: z.number().int().min(0),
+      warnings: z.array(str(300)).max(20),
+    })
+    .optional(),
+})
+export type ArtDetail = z.infer<typeof artDetailSchema>
+
+export const openWithSchema = z.object({
+  ref: z.string().regex(ART_REF),
+  app: z.enum(['aseprite', 'blender', 'folder']),
+  animation: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]{0,31}$/)
+    .optional(),
+})
+export type OpenWith = z.infer<typeof openWithSchema>
 
 /** `missing`: the folder (or its .squarel/project.json) is gone; `broken`: project.json is unreadable. */
 const workspaceStatus = z.enum(['ok', 'missing', 'broken'])
@@ -472,6 +538,12 @@ export const CHANNELS = {
   'shell:reveal': { input: z.strictObject({ path: z.string().min(1).max(32_767) }), output: none },
   'arts:recent': { input: none, output: z.array(recentArtSchema).max(3) },
   'rigs:summary': { input: none, output: rigSummarySchema },
+  'arts:preview': {
+    input: z.object({ ref: z.string().regex(ART_REF) }),
+    output: artPreviewSchema.nullable(),
+  },
+  'arts:detail': { input: z.object({ ref: z.string().regex(ART_REF) }), output: artDetailSchema },
+  'arts:openWith': { input: openWithSchema, output: none },
   'logs:read': { input: logsQuerySchema, output: logsResultSchema },
   /** Main redacts the text again before it reaches the clipboard. */
   'clipboard:write': { input: z.strictObject({ text: z.string().max(1_000_000) }), output: none },
@@ -547,6 +619,9 @@ export interface SquarelApi {
   reveal(input: { path: string }): Promise<void>
   recentArts(): Promise<RecentArt[]>
   rigSummary(): Promise<RigSummary>
+  artPreview(ref: string): Promise<ArtPreview | null>
+  artDetail(ref: string): Promise<ArtDetail>
+  openWith(input: OpenWith): Promise<void>
   readLogs(query: LogsQuery): Promise<LogsResult>
   writeClipboard(input: { text: string }): Promise<void>
   openLicense(): Promise<void>

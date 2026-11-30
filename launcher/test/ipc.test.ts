@@ -906,3 +906,178 @@ describe('tasks and the quit path (Task 15)', () => {
     expect(installs).toBe(1)
   })
 })
+
+describe('arts with a rig: info, preview, detail and open-with', () => {
+  const ARTS = join(FOLDER_A, 'squarel_art')
+  const PNG_BYTES = '\x89PNG\r\n\x1a\nstrip'
+  const BLENDER_MANIFEST = JSON.stringify({
+    schema: 1,
+    id: 'blender',
+    name: 'Blender',
+    description: 'd',
+    icon: 'icon.png',
+    accent: '#F28C28',
+    platforms: ['win32'],
+    detect: { env: 'BLENDER_PATH' },
+    install: [],
+    launch: [{ id: 'open', label: 'Mở', default: true, run: ['{exe}'] }],
+    checks: [],
+  })
+  const rigFiles = (extra: Record<string, string> = {}) => ({
+    [join(ARTS, 'cat', 'rig', 'rig.json')]: JSON.stringify({
+      template: 'humanoid-side',
+      sprites: 'cat-sprites',
+      animations: [
+        { name: 'walk', motion: 'walk', edited: false },
+        { name: 'jump', motion: 'jump', edited: true },
+        { name: 'wave', motion: 'wave', edited: false },
+      ],
+    }),
+    [join(ARTS, 'cat', 'rig', 'motions', 'walk.json')]: JSON.stringify({
+      id: 'walk',
+      fps: 12,
+      loop: true,
+      generated: { by: 'ai', prompt: 'đi bộ chậm', at: 'x' },
+    }),
+    [join(ARTS, 'cat', 'rig', 'motions', 'wave.json')]: JSON.stringify({ id: 'wave', fps: 8, loop: false }),
+    [join(ARTS, 'cat', 'rig', 'last-render.json')]: JSON.stringify({
+      versionId: 'v000007',
+      at: '2026-01-01T11:00:00.000Z',
+      frames: 9,
+      animations: [],
+      outlineGaps: 0,
+      warnings: ['jump: frame 1 chạm mép'],
+    }),
+    [join(ARTS, 'cat', 'rig', '.blender-open.json')]: JSON.stringify({ pid: 4242, image: 'blender.exe' }),
+    [join(ARTS, 'cat-sprites', 'project.json')]: JSON.stringify({
+      slug: 'cat-sprites',
+      name: 'Cat sprites',
+      updatedAt: '2026-01-01T09:00:00.000Z',
+      head: 'v000007',
+    }),
+    [join(ARTS, 'cat-sprites', 'preview.json')]: JSON.stringify({
+      head: 'v000007',
+      frameW: 8,
+      frameH: 8,
+      frames: Array.from({ length: 9 }, (_, i) => ({ x: i * 8, durationMs: 100 })),
+      tags: [
+        { name: 'walk', from: 0, to: 3 },
+        { name: 'jump', from: 4, to: 5 },
+        { name: 'wave', from: 6, to: 8 },
+      ],
+      rig: { parts: 'cat' },
+    }),
+    [join(ARTS, 'cat-sprites', 'preview.png')]: PNG_BYTES,
+    ...extra,
+  })
+
+  it('lists the rig of a parts art and of its sprites art, and whether Blender has it open', async () => {
+    const { h } = withAseprite({ files: rigFiles(), alivePids: [4242] })
+    const ws = (await h.handle('workspaces:get', APP, { id: 'a' })) as {
+      arts: { slug: string; rig?: unknown; anim?: unknown }[]
+    }
+    const cat = ws.arts.find((a) => a.slug === 'cat')
+    const sprites = ws.arts.find((a) => a.slug === 'cat-sprites')
+    expect(cat?.rig).toEqual({ role: 'parts', partner: 'cat-sprites', animations: 3, openInBlender: true })
+    expect(sprites?.rig).toEqual({ role: 'sprites', partner: 'cat', animations: 3, openInBlender: true })
+    expect(sprites?.anim).toEqual({ frames: 9, tags: ['walk', 'jump', 'wave'] })
+    const closed = withAseprite({ files: rigFiles() }) // pid 4242 is not running
+    const ws2 = (await closed.h.handle('workspaces:get', APP, { id: 'a' })) as typeof ws
+    expect(ws2.arts.find((a) => a.slug === 'cat')?.rig).toMatchObject({ openInBlender: false })
+  })
+
+  it('a broken rig.json leaves the art listed without rig info', async () => {
+    const { h } = withAseprite({ files: { [join(ARTS, 'cat', 'rig', 'rig.json')]: '{nope' } })
+    const ws = (await h.handle('workspaces:get', APP, { id: 'a' })) as {
+      arts: { slug: string; rig?: unknown }[]
+    }
+    expect(ws.arts.find((a) => a.slug === 'cat')).toBeDefined()
+    expect(ws.arts.find((a) => a.slug === 'cat')?.rig).toBeUndefined()
+  })
+
+  it('reads the preview strip, but not through a link out of the art or when too big', async () => {
+    const { h } = withAseprite({ files: rigFiles() })
+    const p = (await h.handle('arts:preview', APP, { ref: 'a/cat-sprites' })) as {
+      png: string
+      frames: unknown[]
+      tags: { name: string }[]
+    }
+    expect(p.png.startsWith('data:image/png;base64,')).toBe(true)
+    expect(p.frames).toHaveLength(9)
+    expect(p.tags.map((t) => t.name)).toEqual(['walk', 'jump', 'wave'])
+
+    const outside = join(ROOT, 'secret.png')
+    const linked = withAseprite({
+      files: rigFiles({ [outside]: PNG_BYTES }),
+      links: { [join(ARTS, 'cat-sprites', 'preview.png')]: outside },
+    })
+    expect(await linked.h.handle('arts:preview', APP, { ref: 'a/cat-sprites' })).toBeNull()
+
+    const big = withAseprite({
+      files: rigFiles({
+        [join(ARTS, 'cat-sprites', 'preview.png')]: PNG_BYTES + 'x'.repeat(1024 * 1024 + 1),
+      }),
+    })
+    expect(await big.h.handle('arts:preview', APP, { ref: 'a/cat-sprites' })).toBeNull()
+  })
+
+  it('details each animation with where it came from', async () => {
+    const { h } = withAseprite({ files: rigFiles(), alivePids: [4242] })
+    const d = (await h.handle('arts:detail', APP, { ref: 'a/cat' })) as {
+      animations: {
+        name: string
+        frames: number
+        fps: number
+        loop: boolean
+        source: string
+        prompt?: string
+      }[]
+      openInBlender: boolean
+      partsRef?: string
+      spritesRef?: string
+      lastRender?: { versionId: string; warnings: string[] }
+    }
+    expect(d.animations.map((a) => [a.name, a.frames, a.source])).toEqual([
+      ['walk', 4, 'ai'],
+      ['jump', 2, 'edited'],
+      ['wave', 3, 'hand'],
+    ])
+    expect(d.animations[0]).toMatchObject({ fps: 12, loop: true, prompt: 'đi bộ chậm' })
+    expect(d.animations[2]).toMatchObject({ fps: 8, loop: false })
+    expect(d).toMatchObject({ openInBlender: true, partsRef: 'a/cat', spritesRef: 'a/cat-sprites' })
+    expect(d.lastRender).toMatchObject({ versionId: 'v000007', warnings: ['jump: frame 1 chạm mép'] })
+    const viaSprites = (await h.handle('arts:detail', APP, { ref: 'a/cat-sprites' })) as typeof d
+    expect(viaSprites.partsRef).toBe('a/cat')
+  })
+
+  it('opens with Aseprite, Blender (on an animation) or the folder, and refuses what it cannot', async () => {
+    const { h, bridgeTools, revealed } = withAseprite({
+      files: { ...rigFiles(), [join(SQ, 'integrations', 'blender', 'integration.json')]: BLENDER_MANIFEST },
+    })
+    await h.handle('state:set', APP, { selected: ['aseprite', 'blender'] })
+    await expect(h.handle('arts:openWith', APP, { ref: 'a/nope', app: 'aseprite' })).rejects.toThrow(/art/)
+    await expect(h.handle('arts:openWith', APP, { ref: 'a/cat', app: 'blender' })).rejects.toThrow(/Blender/)
+    await h.handle('arts:openWith', APP, { ref: 'a/cat-sprites', app: 'aseprite' })
+    expect(bridgeTools.at(-1)).toEqual({ name: 'open_in_editor', input: {}, ref: 'a/cat-sprites' })
+    await h.handle('arts:openWith', APP, { ref: 'a/cat', app: 'folder' })
+    expect(revealed.at(-1)).toBe(join(ARTS, 'cat', 'project.json'))
+
+    const BLENDER = join(ROOT, 'tools', 'blender.exe')
+    const env = `CLOUDFLARE_API_TOKEN=${CF_TOKEN}\r\nDATA_DIR=${DATA}\r\nASEPRITE_PATH=${EXE}\r\nBLENDER_PATH=${BLENDER}\r\n`
+    const withBlender = withAseprite({
+      files: {
+        ...rigFiles(),
+        [BLENDER]: '',
+        [join(SQ, '.env')]: env,
+        [join(SQ, 'integrations', 'blender', 'integration.json')]: BLENDER_MANIFEST,
+      },
+    })
+    await withBlender.h.handle('state:set', APP, { selected: ['aseprite', 'blender'] })
+    await withBlender.h.handle('arts:openWith', APP, { ref: 'a/cat', app: 'blender', animation: 'jump' })
+    expect(withBlender.bridgeTools.at(-1)).toEqual({
+      name: 'rig_open',
+      input: { animation: 'jump' },
+      ref: 'a/cat',
+    })
+  })
+})

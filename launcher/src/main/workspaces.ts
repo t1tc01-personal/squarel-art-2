@@ -10,6 +10,8 @@
 import { win32 } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import {
+  type ArtDetail,
+  type ArtPreview,
   type ArtView,
   type RecentArt,
   type RigSummary,
@@ -680,6 +682,7 @@ export async function readInArt(
   slug: string,
   rel: string,
   max: number,
+  encoding?: 'utf8',
 ): Promise<Buffer | undefined> {
   if (!SLUG.test(slug)) return undefined
   try {
@@ -688,7 +691,10 @@ export async function readInArt(
     if (!within(dir, real) || samePath(dir, real)) return undefined
     const st = await ctx.d.fs.stat(real)
     if (!st.isFile() || st.size > max) return undefined
-    const buf = asBuffer(await ctx.d.fs.readFile(real))
+    // Text files are decoded as UTF-8 by the fs itself (a latin1 round trip would mangle Vietnamese).
+    const buf = encoding
+      ? Buffer.from(String(await ctx.d.fs.readFile(real, encoding)), 'utf8')
+      : asBuffer(await ctx.d.fs.readFile(real))
     return buf.length > max ? undefined : buf
   } catch {
     return undefined
@@ -702,7 +708,7 @@ export async function readArtJson(
   slug: string,
   rel: string,
 ): Promise<unknown> {
-  const buf = await readInArt(ctx, artsDir, slug, rel, MAX_JSON)
+  const buf = await readInArt(ctx, artsDir, slug, rel, MAX_JSON, 'utf8')
   if (!buf) return undefined
   try {
     return JSON.parse(buf.toString('utf8'))
@@ -732,6 +738,206 @@ export async function rigSummary(ctx: WorkspaceCtx): Promise<RigSummary> {
     }
   }
   return lastRender ? { rigs, lastRender } : { rigs }
+}
+
+// ---- rigs, previews and animations (Blender tab, art cards, Art · chi tiết) ----------------------
+
+const MAX_PREVIEW = 1024 * 1024
+const MOTION_ID = /^[a-z][a-z0-9-]{0,31}$/
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+const text = (v: unknown, max: number): string | undefined =>
+  typeof v === 'string' && v.length > 0 ? v.slice(0, max) : undefined
+
+/** rig/.blender-open.json names a Blender window (rig_open) that is still running. */
+async function blenderOpenFor(ctx: WorkspaceCtx, artsDir: string, slug: string): Promise<boolean> {
+  const m = await readArtJson(ctx, artsDir, slug, 'rig/.blender-open.json')
+  const pid = isRecord(m) ? m.pid : undefined
+  return typeof pid === 'number' && Number.isInteger(pid) && pid > 0 && ctx.d.isPidAlive(pid)
+}
+
+interface PreviewJson {
+  frameW: number
+  frameH: number
+  frames: { x: number; durationMs: number }[]
+  tags: { name: string; from: number; to: number }[]
+  parts?: string
+}
+
+/** preview.json written by Squarel for animated arts (frames, tags, and the parts art of a sprites art). */
+async function previewJson(
+  ctx: WorkspaceCtx,
+  artsDir: string,
+  slug: string,
+): Promise<PreviewJson | undefined> {
+  const p = await readArtJson(ctx, artsDir, slug, 'preview.json')
+  if (!isRecord(p) || !Array.isArray(p.frames) || !Array.isArray(p.tags)) return undefined
+  const frameW = num(p.frameW)
+  const frameH = num(p.frameH)
+  if (!frameW || !frameH || frameW > 4096 || frameH > 4096) return undefined
+  const frames = p.frames
+    .filter(isRecord)
+    .slice(0, 1000)
+    .map((f) => ({ x: Math.max(0, num(f.x) ?? 0), durationMs: Math.max(1, num(f.durationMs) ?? 100) }))
+  const tags = p.tags
+    .filter(isRecord)
+    .slice(0, 200)
+    .flatMap((t) => {
+      const name = text(t.name, 64)
+      return name ? [{ name, from: Math.max(0, num(t.from) ?? 0), to: Math.max(0, num(t.to) ?? 0) }] : []
+    })
+  const parts =
+    isRecord(p.rig) && typeof p.rig.parts === 'string' && SLUG.test(p.rig.parts) ? p.rig.parts : undefined
+  return { frameW, frameH, frames, tags, ...(parts ? { parts } : {}) }
+}
+
+interface RigJson {
+  sprites: string
+  template?: string
+  animations: { name: string; motion: string | null; edited: boolean }[]
+}
+
+async function rigJson(ctx: WorkspaceCtx, artsDir: string, slug: string): Promise<RigJson | undefined> {
+  const r = await readArtJson(ctx, artsDir, slug, 'rig/rig.json')
+  if (!isRecord(r) || typeof r.sprites !== 'string' || !SLUG.test(r.sprites) || !Array.isArray(r.animations))
+    return undefined
+  const template = text(r.template, 64)
+  return {
+    sprites: r.sprites,
+    ...(template ? { template } : {}),
+    animations: r.animations
+      .filter(isRecord)
+      .slice(0, 200)
+      .flatMap((a) => {
+        const name = text(a.name, 64)
+        return name
+          ? [{ name, motion: typeof a.motion === 'string' ? a.motion : null, edited: a.edited === true }]
+          : []
+      }),
+  }
+}
+
+/** ArtView.anim (from preview.json) and ArtView.rig (parts art: rig/rig.json; sprites art: its parts art). */
+async function rigBits(
+  ctx: WorkspaceCtx,
+  artsDir: string,
+  slug: string,
+): Promise<Pick<ArtView, 'anim' | 'rig'>> {
+  const out: Pick<ArtView, 'anim' | 'rig'> = {}
+  const preview = await previewJson(ctx, artsDir, slug)
+  if (preview) out.anim = { frames: preview.frames.length, tags: preview.tags.map((t) => t.name) }
+  const rig = await rigJson(ctx, artsDir, slug)
+  if (rig)
+    out.rig = {
+      role: 'parts',
+      partner: rig.sprites,
+      animations: rig.animations.length,
+      openInBlender: await blenderOpenFor(ctx, artsDir, slug),
+    }
+  else if (preview?.parts) {
+    const parts = await rigJson(ctx, artsDir, preview.parts)
+    if (parts)
+      out.rig = {
+        role: 'sprites',
+        partner: preview.parts,
+        animations: parts.animations.length,
+        openInBlender: await blenderOpenFor(ctx, artsDir, preview.parts),
+      }
+  }
+  return out
+}
+
+async function artByRef(ctx: WorkspaceCtx, ref: string) {
+  const hit = (await allArts(ctx)).find((x) => x.ref === ref)
+  return hit ? { ...hit, artsDir: artsDirOf(hit.entry.folder) } : undefined
+}
+
+/** The folder of an indexed art, or undefined for a ref that is not one. */
+export async function artDirOf(ctx: WorkspaceCtx, ref: string): Promise<string | undefined> {
+  const a = await artByRef(ctx, ref)
+  return a ? join(a.artsDir, a.art.slug) : undefined
+}
+
+/** preview.png (≤ 1 MB, inside the art) as a data URL, with its frame layout and tags. */
+export async function artPreview(ctx: WorkspaceCtx, ref: string): Promise<ArtPreview | null> {
+  const a = await artByRef(ctx, ref)
+  if (!a) return null
+  const info = await previewJson(ctx, a.artsDir, a.art.slug)
+  if (!info) return null
+  const png = await readInArt(ctx, a.artsDir, a.art.slug, 'preview.png', MAX_PREVIEW)
+  if (!png || !png.subarray(0, PNG_SIG.length).equals(PNG_SIG)) return null
+  return {
+    png: `data:image/png;base64,${png.toString('base64')}`,
+    frameW: info.frameW,
+    frameH: info.frameH,
+    frames: info.frames,
+    tags: info.tags,
+  }
+}
+
+/** Everything Art · chi tiết shows: the art, its animations (and where each came from), the last render. */
+export async function artDetail(ctx: WorkspaceCtx, ref: string): Promise<ArtDetail> {
+  const a = await artByRef(ctx, ref)
+  if (!a) throw new WorkspaceError('Không tìm thấy art này')
+  const project = ref.split('/')[0]
+  const view = await artView(ctx, a.artsDir, a.art, true)
+  let partsSlug: string | undefined
+  let spritesSlug: string | undefined
+  let rig = await rigJson(ctx, a.artsDir, a.art.slug)
+  if (rig) {
+    partsSlug = a.art.slug
+    spritesSlug = rig.sprites
+  } else {
+    const own = await previewJson(ctx, a.artsDir, a.art.slug)
+    if (own?.parts) {
+      partsSlug = own.parts
+      spritesSlug = a.art.slug
+      rig = await rigJson(ctx, a.artsDir, own.parts)
+    }
+  }
+  const preview = spritesSlug ? await previewJson(ctx, a.artsDir, spritesSlug) : undefined
+  const animations: ArtDetail['animations'] = []
+  for (const t of preview?.tags ?? []) {
+    const ra = rig?.animations.find((x) => x.name === t.name)
+    const raw =
+      ra?.motion && MOTION_ID.test(ra.motion) && partsSlug
+        ? await readArtJson(ctx, a.artsDir, partsSlug, `rig/motions/${ra.motion}.json`)
+        : undefined
+    const m = isRecord(raw) ? raw : undefined
+    const prompt = m && isRecord(m.generated) ? text(m.generated.prompt, 500) : undefined
+    const dur = preview?.frames[t.from]?.durationMs ?? 100
+    animations.push({
+      name: t.name,
+      from: t.from,
+      to: t.to,
+      frames: Math.max(1, t.to - t.from + 1),
+      fps: num(m?.fps) ?? Math.max(1, Math.round(1000 / dur)),
+      loop: m?.loop === true,
+      source: ra?.edited ? 'edited' : prompt ? 'ai' : 'hand',
+      ...(prompt ? { prompt } : {}),
+    })
+  }
+  const lr = partsSlug ? await readArtJson(ctx, a.artsDir, partsSlug, 'rig/last-render.json') : undefined
+  const lastRender =
+    isRecord(lr) && typeof lr.versionId === 'string' && typeof lr.at === 'string'
+      ? {
+          versionId: lr.versionId.slice(0, 40),
+          at: lr.at.slice(0, 40),
+          frames: Math.max(0, num(lr.frames) ?? 0),
+          outlineGaps: Math.max(0, num(lr.outlineGaps) ?? 0),
+          warnings: Array.isArray(lr.warnings)
+            ? lr.warnings.flatMap((w) => (typeof w === 'string' ? [w.slice(0, 300)] : [])).slice(0, 20)
+            : [],
+        }
+      : undefined
+  return {
+    art: { ...view, ref, folder: join(a.artsDir, a.art.slug) },
+    animations,
+    openInBlender: partsSlug ? await blenderOpenFor(ctx, a.artsDir, partsSlug) : false,
+    ...(partsSlug ? { partsRef: `${project}/${partsSlug}` } : {}),
+    ...(spritesSlug ? { spritesRef: `${project}/${spritesSlug}` } : {}),
+    ...(rig?.template ? { template: rig.template } : {}),
+    ...(lastRender ? { lastRender } : {}),
+  }
 }
 
 /** thumb.png of an art of a project folder: only a real path inside `<folder>/squarel_art`. */
@@ -775,6 +981,7 @@ async function artView(ctx: WorkspaceCtx, artsDir: string, a: ArtMeta, withSize:
     updatedAt: a.updatedAt,
     ...(withSize ? await docSize(ctx, artsDir, a) : {}),
     ...(thumb ? { thumb } : {}),
+    ...(await rigBits(ctx, artsDir, a.slug)),
   }
 }
 

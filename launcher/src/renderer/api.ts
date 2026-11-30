@@ -9,6 +9,9 @@ declare global {
 
 export type {
   About,
+  ArtDetail,
+  ArtPreview,
+  ArtView,
   CatalogEntryView,
   ChecksSnapshot,
   EnvKey,
@@ -17,6 +20,7 @@ export type {
   LogLine,
   LogsQuery,
   LogsResult,
+  OpenWith,
   RecentArt,
   RigSummary,
   SquarelApi,

@@ -51,6 +51,9 @@ import { planSquarelUpdate } from './updates/squarel'
 import { maskCredentials, showArgv } from './updates/tools'
 import type { Latest } from './versions'
 import {
+  artDetail,
+  artDirOf,
+  artPreview,
   artRefs,
   createWorkspace,
   getWorkspace,
@@ -725,6 +728,41 @@ export function createIpcHandlers(ctx: IpcContext): IpcHandlers {
     },
     'arts:recent': async () => recentArts(await wsCtx(), 3),
     'rigs:summary': async () => rigSummary(await wsCtx()),
+    'arts:preview': async ({ ref }) => artPreview(await wsCtx(), ref),
+    'arts:detail': async ({ ref }) => {
+      try {
+        return await artDetail(await wsCtx(), ref)
+      } catch (e) {
+        if (e instanceof WorkspaceError) throw new IpcError(e.message)
+        throw e
+      }
+    },
+    'arts:openWith': async ({ ref, app, animation }) => {
+      const dir = await artDirOf(await wsCtx(), ref)
+      if (!dir) throw new IpcError('Không tìm thấy art này')
+      if (app === 'folder') {
+        ctx.showItemInFolder(join(dir, 'project.json'))
+        return undefined
+      }
+      const s = await getState()
+      const env = await readEnv(s)
+      const name = app === 'blender' ? 'Blender' : 'Aseprite'
+      const views = await viewComponents(await registry(s), s, env, d, {
+        launcherVersion: ctx.launcherVersion,
+        isDev: ctx.isDev,
+      })
+      if (!views.find((v) => v.id === app)?.installed) throw new IpcError(`${name} chưa được cài`)
+      try {
+        await ctx.bridgeTool(
+          app === 'blender' ? 'rig_open' : 'open_in_editor',
+          app === 'blender' && animation ? { animation } : {},
+          ref,
+        )
+      } catch (e) {
+        throw new IpcError(`Không mở được bằng ${name}: ${(e as Error).message}`)
+      }
+      return undefined
+    },
     'logs:read': async (query) => {
       const s = await getState()
       const env = await readEnv(s)
