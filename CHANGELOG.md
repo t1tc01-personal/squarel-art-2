@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-01
+
+### Added
+
+- Rig any creature, not only humanoids: `rig_template_write` lets the AI write a skeleton (dragon, horse, bird…) saved in the project's `.squarel/rig-templates/`, with its own root, ground parts and static parts (a shadow that stays on the ground). `rig_split` cuts a picture drawn in one piece into a parts art (`<art>-parts`, the picture is left alone) from the polygons and joints the AI traces, with overlap at the joints so turning opens no hole. `rig_create` uses that skeleton and those joints. One rig per view; see docs/blender.md.
+
+### Changed
+
+- Claude acts on the request instead of asking about basics: it picks sensible defaults and says what it assumed, and asks only before spending money or overwriting work. A written rig motion is applied right away. For AI proposals Claude picks the best variant; another variant can still be added later from the same proposal.
+
+### Fixed
+
+- A rig part only 1–2 px thick (a shadow, a tail tip, a thin weapon) was taken for all outline and vanished from renders.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added
@@ -183,7 +197,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `pnpm aseprite:build` to build Aseprite from source for personal use.
 - CLI and Claude Code skills (`/pixel-new`, `/pixel-from-photo`, `/pixel-export`).
 
-[Unreleased]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.6...v0.5.0
 [0.4.6]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.4...v0.4.5
