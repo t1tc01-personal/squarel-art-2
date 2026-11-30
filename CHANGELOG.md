@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-01
+
+### Fixed
+
+- Launcher: when the bridge port is held by an older Squarel (a Claude Code session opened before an update keeps its MCP server, and with it the bridge), the Launcher now says so in Kết nối and Health check, and a tool the old bridge does not know (`rig_open`: "Mở bằng Blender") explains to reconnect squarel in that session instead of failing with "unknown tool".
+
 ## [0.5.1] - 2026-12-01
 
 ### Added
@@ -197,7 +203,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `pnpm aseprite:build` to build Aseprite from source for personal use.
 - CLI and Claude Code skills (`/pixel-new`, `/pixel-from-photo`, `/pixel-export`).
 
-[Unreleased]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.6...v0.5.0
 [0.4.6]: https://github.com/t1tc01-personal/squarel-art-2/compare/v0.4.5...v0.4.6
