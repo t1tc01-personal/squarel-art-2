@@ -1,6 +1,7 @@
 import { ZodError } from 'zod'
 import { BudgetError } from '../providers/router.ts'
 import { ProviderError } from '../providers/types.ts'
+import { NewerFormatError } from '../store/format.ts'
 import { ConflictError } from '../store/store.ts'
 import { aiTools } from './ai.ts'
 import { drawTools } from './draw.ts'
@@ -40,6 +41,7 @@ export function toToolError(e: unknown): ToolError {
       e.issues.map((x) => `${x.path.join('.') || 'input'}: ${x.message}`).join('; '),
     )
   if (e instanceof ConflictError) return new ToolError('CONFLICT', e.message)
+  if (e instanceof NewerFormatError) return new ToolError('NEWER_FORMAT', e.message)
   if (e instanceof BudgetError) return new ToolError('BUDGET', e.message)
   if (e instanceof ProviderError) return new ToolError('PROVIDER', e.message)
   const msg = e instanceof Error ? e.message : String(e)

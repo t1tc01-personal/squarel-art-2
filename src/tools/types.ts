@@ -19,6 +19,8 @@ export type ErrorCode =
   | 'UNAVAILABLE'
   | 'NO_PROJECT'
   | 'DUPLICATE_PROJECT'
+  /** The art or project was saved by a newer Squarel (store/format.ts): read and export only. */
+  | 'NEWER_FORMAT'
 
 export class ToolError extends Error {
   readonly code: ErrorCode

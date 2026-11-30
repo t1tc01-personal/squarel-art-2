@@ -181,6 +181,7 @@ export async function runRigJob(
   o: { save: boolean; fresh?: boolean; prepared?: PreparedRig },
 ): Promise<RigJobResult & { outDir: string }> {
   const runner = rigRunner(ctx)
+  if (o.save) await artStore(ctx).assertArtWritable(slug)
   if (o.save && blenderOpen(ctx, slug)) throw new ToolError('CONFLICT', BLEND_OPEN_REFUSAL)
   const outDir = rigPath(ctx, slug, 'renders', `${stamp()}-${Math.random().toString(36).slice(2, 8)}`)
   mkdirSync(outDir, { recursive: true })

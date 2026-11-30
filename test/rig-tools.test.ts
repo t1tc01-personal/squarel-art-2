@@ -492,6 +492,17 @@ describe('rig_open', () => {
     await call('rig_open', { art: `${slug}-sprites` })
     expect(fake.opened[0].blend).toBe(rigFile(slug, 'rig.blend'))
   })
+  it('refuses rig writes and rig_open on an art saved by a newer Squarel', async () => {
+    const slug = await animated()
+    const info = rigFile(slug, '..', 'project.json')
+    writeFileSync(info, JSON.stringify({ ...JSON.parse(readFileSync(info, 'utf8')), format: 2 }))
+    const before = readFileSync(rigFile(slug, 'rig.blend'))
+    await expectCode(call('rig_animate', { art: slug, remove: ['run'] }), 'NEWER_FORMAT')
+    expect(readFileSync(rigFile(slug, 'rig.blend'))).toEqual(before)
+    await expectCode(call('rig_open', { art: slug }), 'NEWER_FORMAT')
+    expect(fake.opened).toHaveLength(0)
+    expect(existsSync(marker(slug))).toBe(false)
+  })
   it('needs a rig and a known animation', async () => {
     const plain = await addArt('plain', knightDoc())
     await expectCode(call('rig_open', { art: plain }), 'NOT_FOUND')

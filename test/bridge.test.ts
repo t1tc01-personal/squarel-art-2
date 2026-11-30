@@ -199,6 +199,24 @@ describe('bridge', () => {
     expect(up.label).toContain('Claude: draw')
   })
 
+  it('an art saved by a newer Squarel opens in the editor but its saves are refused', async () => {
+    const f = ctx.arts!.projectPath('bridge', 'project.json')
+    writeFileSync(
+      f,
+      JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), format: 2, minVersion: '0.9.0' }),
+    )
+    const c = await connect()
+    c.send({ type: 'open', ref: REF })
+    const d = await c.next('doc')
+    const doc = deserializeDoc(d.doc)
+    doc.cels[celKey(doc.layers[0].id, doc.frames[0].id)][0] = 1
+    c.send({ type: 'cels', ref: REF, baseVersion: d.versionId, doc: serializeDoc(doc), label: 'brush' })
+    const e = await c.next('error')
+    expect(e.code).toBe('NEWER_FORMAT')
+    expect(e.message).toMatch(/newer Squarel \(needs ≥ 0\.9\.0\)/)
+    expect((await ctx.arts!.info('bridge')).head).toBe(d.versionId)
+  })
+
   it('editor strokes become versions; concurrent Claude edits are merged (nothing lost)', async () => {
     const c = await connect()
     c.send({ type: 'open', ref: REF })

@@ -574,6 +574,8 @@ export const rigTools: ToolDef<any>[] = [
         }
       }
       if (!spec) throw new ToolError('NOT_FOUND', `no rig for ${slug}: run rig_create`)
+      // Saving in Blender re-renders and writes this art: refuse before opening a window.
+      await artStore(ctx).assertArtWritable(slug)
       const names = spec.animations.map((a) => a.name)
       if (i.animation && !names.includes(i.animation))
         throw new ToolError(
