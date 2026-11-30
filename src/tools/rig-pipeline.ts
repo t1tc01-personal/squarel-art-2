@@ -62,6 +62,8 @@ export async function writeRigSpec(ctx: ToolContext, slug: string, spec: RigSpec
 /** What rig_split decided for a parts art: its skeleton and the joints the AI placed (art coords). */
 export const SplitSchema = z.object({
   template: z.string().min(1),
+  /** The picture this parts art was cut from: rig_split only ever updates its own parts art. */
+  from: z.string().optional(),
   joints: z.record(z.string(), z.tuple([z.number(), z.number()])),
 })
 export type SplitInfo = z.infer<typeof SplitSchema>

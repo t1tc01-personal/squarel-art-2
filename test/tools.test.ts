@@ -246,7 +246,10 @@ describe('AI proposals (mock + paid provider double)', () => {
     const info = (await call('art_info')).data as any
     expect(info.layers.map((l: any) => l.origin)).toContain('ai')
     expect(info.usedColors).toBeGreaterThan(0)
+    // Claude picks one itself; the user may still want another: it lands on its own layer too.
+    await call('accept_variant', { proposal: id, variant: 1 })
     await expectCode(call('accept_variant', { proposal: id, variant: 1 }), 'INVALID')
+    await call('discard_proposal', { proposal: id }).catch(() => undefined)
     const usage = await call('usage_today')
     expect(usage.text).toContain('Today: $0.000')
   })

@@ -33,6 +33,12 @@ export interface TemplateItem {
   source: 'library' | 'project'
 }
 
+/** A project skeleton file that no longer loads (a hand edit): listed, never hiding the others. */
+export interface BrokenTemplate {
+  id: string
+  error: string
+}
+
 export function listTemplateItems(projectDir?: string): TemplateItem[] {
   const dir = join(RIG_ASSETS, 'templates')
   const lib = existsSync(dir)
@@ -40,14 +46,27 @@ export function listTemplateItems(projectDir?: string): TemplateItem[] {
         .filter((id) => existsSync(join(dir, id, 'template.json')))
         .map((id) => ({ template: loadTemplate(id), source: 'library' as const }))
     : []
-  const own =
-    projectDir && existsSync(projectDir)
-      ? readdirSync(projectDir)
-          .filter((f) => f.endsWith('.json') && TEMPLATE_ID.test(f.slice(0, -5)))
-          .sort()
-          .map((f) => ({ template: loadTemplate(f.slice(0, -5), projectDir), source: 'project' as const }))
-      : []
+  const own: TemplateItem[] = []
+  for (const b of projectTemplateFiles(projectDir)) if ('template' in b) own.push(b)
   return [...lib, ...own]
+}
+
+/** Every skeleton file of the project, loaded or with the reason it does not load. */
+export function projectTemplateFiles(projectDir?: string): (TemplateItem | BrokenTemplate)[] {
+  if (!projectDir || !existsSync(projectDir)) return []
+  return readdirSync(projectDir)
+    .filter((f) => f.endsWith('.json') && TEMPLATE_ID.test(f.slice(0, -5)))
+    .sort()
+    .map((f) => {
+      const id = f.slice(0, -5)
+      try {
+        const template = loadTemplate(id, projectDir)
+        if (template.id !== id) return { id, error: `its id is "${template.id}", not "${id}"` }
+        return { template, source: 'project' as const }
+      } catch (e) {
+        return { id, error: (e as Error).message }
+      }
+    })
 }
 
 export function listTemplates(projectDir?: string): RigTemplate[] {

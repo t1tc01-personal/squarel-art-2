@@ -131,6 +131,47 @@ describe('rig_split', () => {
     expect(fake.jobs[0].parts!.find((p) => p.id === 'shadow')).toMatchObject({ static: true })
   })
 
+  it('never writes over an art it did not make, nor over the picture itself', async () => {
+    await call('rig_template_write', { template: structuredClone(CREATURE_TEMPLATE) })
+    const pic = await addArt('blob', creatureOnePiece())
+    const other = await addArt('blob-parts', creatureOnePiece())
+    await expectCode(call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT }), 'CONFLICT')
+    expect((await ctx.arts!.readHead(other)).versionId).toBe('v000001')
+    // A 48-character id: "<id>-parts" would be cut back to the picture's own id.
+    const long = await addArt('x'.repeat(48), creatureOnePiece())
+    const r = await call('rig_split', { art: long, template: 'blob', parts: CREATURE_SPLIT })
+    const target = (r.data as { art: string }).art
+    expect(target).not.toBe(long)
+    expect(target.endsWith('-parts')).toBe(true)
+    expect((await ctx.arts!.readHead(long)).versionId).toBe('v000001')
+  })
+
+  it('after a rig exists, splitting again says to rebuild it', async () => {
+    await call('rig_template_write', { template: structuredClone(CREATURE_TEMPLATE) })
+    const pic = await addArt('blob', creatureOnePiece())
+    await call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT })
+    await call('rig_create', { art: 'blob-parts' })
+    const again = await call('rig_split', { art: pic, template: 'blob', parts: CREATURE_SPLIT, overlap: 2 })
+    expect(again.text).toContain('Next: rig_create { art: "blob-parts", rebuild: true }')
+    // Rewriting the skeleton names the rigs to rebuild.
+    const w = await call('rig_template_write', {
+      template: structuredClone(CREATURE_TEMPLATE),
+      overwrite: true,
+    })
+    expect(w.text).toContain(
+      'Rigs built from it: blob-parts. Rebuild each with rig_create { rebuild: true }.',
+    )
+  })
+
+  it('a broken skeleton file does not hide the others', async () => {
+    const dir = join(ctx.session.workspace!.home, '.squarel', 'rig-templates')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'bad.json'), '{"schema":1,"id":"bad","name":"Bad","parts":[]}')
+    const r = await call('rig_templates')
+    expect(r.text).toMatch(/^humanoid-side:/m)
+    expect(r.text).toMatch(/^bad: \(invalid: /m)
+  })
+
   it('splitting again updates the same parts art; a wrong split writes nothing', async () => {
     await call('rig_template_write', { template: structuredClone(CREATURE_TEMPLATE) })
     const pic = await addArt('blob', creatureOnePiece())

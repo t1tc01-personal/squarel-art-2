@@ -34,6 +34,7 @@ import {
   listMotions,
   listTemplateItems,
   loadTemplate,
+  projectTemplateFiles,
   projectTemplatesDir,
 } from './rig-assets.ts'
 import {
@@ -682,6 +683,9 @@ export const rigTools: ToolDef<any>[] = [
         const own = source === 'project' ? ' (project)' : ''
         return `${t.id}: ${t.name}${own}. Layers: ${required.join(', ')}${opt}.${gen}`
       })
+      for (const b of projectTemplateFiles(tplDir(ctx)))
+        if ('error' in b)
+          lines.push(`${b.id}: (invalid: ${b.error}) — fix it with rig_template_write overwrite`)
       lines.push('Any other creature: write its skeleton with rig_template_write.')
       return { text: lines.join('\n') }
     },
@@ -727,12 +731,21 @@ export const rigTools: ToolDef<any>[] = [
           'CONFLICT',
           `skeleton "${t.id}" exists in this project: pass overwrite to replace it`,
         )
+      const replacing = existsSync(file)
       mkdirSync(dir, { recursive: true })
       writeFileSync(file, `${JSON.stringify(t, null, 2)}\n`)
       const ground = groundOf(t)
+      // Rigs keep the bones they were built with: name the ones this new skeleton leaves behind.
+      const rigs: string[] = []
+      if (replacing)
+        for (const p of await artStore(ctx).listProjects())
+          if ((await readRigSpec(ctx, p.slug).catch(() => undefined))?.template === t.id) rigs.push(p.slug)
       return {
         text: [
           `Saved skeleton "${t.id}" (${t.parts.length} parts, root ${rootOf(t)}, ground ${ground.join(', ') || 'none'}) to .squarel/rig-templates/${t.id}.json.`,
+          ...(rigs.length
+            ? [`Rigs built from it: ${rigs.join(', ')}. Rebuild each with rig_create { rebuild: true }.`]
+            : []),
           `Next: canvas_view with coords, then rig_split { art, template: "${t.id}", parts: [{ id, polygon, joint }] } (front-most part first).`,
         ].join('\n'),
         data: { id: t.id, file },
@@ -802,10 +815,20 @@ const rigSplitTool = defineTool({
       throw new ToolError('INVALID', `not split: ${(e as Error).message}`)
     }
     const info = await store.info(slug)
-    const target = slugify(i.into ?? `${slug}-parts`)
+    // slugify cuts at 48 characters: build "<id>-parts" from a shortened id so it never folds back
+    // onto the picture's own id.
+    const target = i.into ? slugify(i.into) : `${slug.slice(0, 42)}-parts`
+    if (target === slug)
+      throw new ToolError('CONFLICT', `the parts art cannot be ${slug} itself: pass another into`)
     const name = i.into ?? `${info.name} · parts`
     r.doc.meta = { ...r.doc.meta, title: name }
-    if (await store.hasProject(target)) {
+    const existing = (await store.hasProject(target)) ? await readSplit(ctx, target) : undefined
+    if ((await store.hasProject(target)) && existing?.from !== slug)
+      throw new ToolError(
+        'CONFLICT',
+        `art "${target}" exists and was not cut from ${slug}: pass into with another name`,
+      )
+    if (existing) {
       const head = await store.readHead(target)
       await store.commit(target, {
         baseVersion: head.versionId,
@@ -815,7 +838,8 @@ const rigSplitTool = defineTool({
       })
     } else await store.createProject({ name, doc: r.doc, source: ctx.source, slug: target })
     const joints = Object.fromEntries(i.parts.map((p) => [p.id, p.joint]))
-    await writeSplit(ctx, target, { template: template.id, joints })
+    await writeSplit(ctx, target, { template: template.id, from: slug, joints })
+    const rigged = !!(await readRigSpec(ctx, target))
     ctx.session.activeProject = target
 
     const hues = partHues(i.parts.length)
@@ -831,7 +855,9 @@ const rigSplitTool = defineTool({
       ...(r.unowned ? [`${r.unowned} px no polygon held went to the nearest part.`] : []),
       ...r.warnings.map((w) => `Warning: ${w}`),
       `Colour map: ${legend}.`,
-      `Next: rig_create { art: "${target}" } (skeleton ${template.id} and these joints are used).`,
+      rigged
+        ? `Next: rig_create { art: "${target}", rebuild: true } (its rig still has the old parts and joints).`
+        : `Next: rig_create { art: "${target}" } (skeleton ${template.id} and these joints are used).`,
     ]
     return {
       text: lines.join('\n'),

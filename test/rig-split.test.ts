@@ -57,6 +57,17 @@ describe('splitParts', () => {
     expect(r.counts.body).toBe(144)
   })
 
+  it('no pixel is ever lost: diagonal strokes and lone specks go to the nearest part', () => {
+    const d = onePiece()
+    const cel = d.cels[celKey('l1', d.frames[0].id)]
+    cel[1 * 32 + 30] = 2 // a speck far from everything
+    cel[20 * 32 + 22] = 2 // touches the body only by a corner
+    const opaque = cel.reduce((n, v) => n + (v ? 1 : 0), 0)
+    const r = splitParts(d, tpl, PARTS, { overlap: 0 })
+    expect(Object.values(r.counts).reduce((a, b) => a + b, 0)).toBe(opaque)
+    expect(r.unowned).toBe(2)
+  })
+
   it('overlap: the parent also keeps the child pixels around the joint, so turning opens no hole', () => {
     const r = splitParts(onePiece(), tpl, PARTS, { overlap: 2 })
     const body = layer(r.doc, 'body')

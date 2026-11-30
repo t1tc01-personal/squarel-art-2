@@ -92,6 +92,10 @@ export function splitParts(
       [-1, 0],
       [0, 1],
       [0, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
     ]) {
       const nx = x + dx
       const ny = y + dy
@@ -102,6 +106,23 @@ export function splitParts(
         queue.push(j)
       }
     }
+  }
+
+  // Lone specks the fill cannot reach: the part of the nearest owned pixel, so nothing is dropped.
+  const owned: number[] = []
+  for (let i = 0; i < W * H; i++) if (owner[i] >= 0) owned.push(i)
+  for (let i = 0; i < W * H; i++) {
+    if (!src[i] || owner[i] >= 0 || !owned.length) continue
+    const x = i % W
+    const y = (i - x) / W
+    let best = owned[0]
+    let bestD = Number.POSITIVE_INFINITY
+    for (const j of owned) {
+      const jx = j % W
+      const d = (jx - x) ** 2 + ((j - jx) / W - y) ** 2
+      if (d < bestD) [best, bestD] = [j, d]
+    }
+    owner[i] = owner[best]
   }
 
   const cels = parts.map(() => new Uint8Array(W * H))

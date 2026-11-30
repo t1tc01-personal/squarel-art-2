@@ -529,8 +529,11 @@ export const aiTools = [
     async handler(ctx, i) {
       const slug = await artSlug(ctx, i.art)
       const meta = await artStore(ctx).readProposal(slug, i.proposal)
-      if (meta.status !== 'open')
-        throw new ToolError('INVALID', `proposal ${meta.id} is already ${meta.status}`)
+      // An accepted proposal stays usable: when Claude picked one, the user may still want another
+      // variant, each on its own layer, without paying for a new generation.
+      if (meta.status === 'discarded') throw new ToolError('INVALID', `proposal ${meta.id} is discarded`)
+      if (meta.status === 'accepted' && meta.acceptedVariant === i.variant)
+        throw new ToolError('INVALID', `variant ${i.variant} of ${meta.id} is already on the canvas`)
       const v = meta.variants.find((x) => x.n === i.variant)
       if (!v)
         throw new ToolError(

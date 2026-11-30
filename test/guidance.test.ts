@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SERVER_INSTRUCTIONS } from '../src/mcp/server.ts'
 import { ALL_TOOLS } from '../src/tools/registry.ts'
@@ -35,6 +37,14 @@ describe('Claude acts on the request instead of asking about basics', () => {
       'rig_templates',
     ])
     for (const t of rig) expect(t.description, t.name).not.toMatch(ASKS)
+  })
+
+  it('no skill tells Claude to make the user pick a variant number', () => {
+    const dir = join(import.meta.dirname, '..', '.claude', 'skills')
+    for (const s of readdirSync(dir)) {
+      const text = readFileSync(join(dir, s, 'SKILL.md'), 'utf8')
+      expect(text, s).not.toMatch(/ask which (number|variant)|let the user pick/i)
+    }
   })
 
   it('no Blender: one clear fact, where to get it', () => {
